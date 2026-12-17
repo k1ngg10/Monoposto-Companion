@@ -13,17 +13,17 @@ import {
   teamTruePower,
   driverLiveStats,
   startSeason2
-} from '../engine/store.js?v=20261022m';
+} from '../engine/store.js?v=20261218a';
 import {
   logQualifying,
   logResult,
   pointsFor,
   driverStandings,
   constructorStandings
-} from '../engine/raceSimulator.js?v=20261022m';
-import { computeSeason2Preview } from '../engine/aiRdEngine.js?v=20261022m';
-import { prettyDate, daysBetween } from '../engine/timeEngine.js?v=20261022m';
-import { topbarHTML, refreshHUD, fmt$ } from './shared.js?v=20261022m';
+} from '../engine/raceSimulator.js?v=20261218a';
+import { computeSeason2Preview } from '../engine/aiRdEngine.js?v=20261218a';
+import { prettyDate, daysBetween } from '../engine/timeEngine.js?v=20261218a';
+import { topbarHTML, refreshHUD, fmt$ } from './shared.js?v=20261218a';
 
 function rangeLabel(race) {
   const sat = prettyDate(race.sat), sun = prettyDate(race.sun);
@@ -350,7 +350,7 @@ export function render(root, forcedRound = null) {
 
         ${feedbackBanner ? `
           <div class="banner blue" style="margin-bottom:16px">
-            <div class="bt">${feedbackBanner.title}</div>
+            <div class="bt" id="rw-feedback-title"></div>
             <div class="bs">${feedbackBanner.body}</div>
             ${feedbackBanner.nextCta ? `<div style="margin-top:10px"><a class="btn primary small" href="#/hq">${feedbackBanner.nextCta}</a></div>` : ''}
           </div>
@@ -402,7 +402,6 @@ export function render(root, forcedRound = null) {
                     const t = teamById(d.team);
                     const isMine = d.team === s.teamId;
                     const curPos = qualiPosMap[d.id] || (idx + 1);
-                    const curTime = qualiTimeMap[d.id] || '';
                     return `
                       <tr class="${isMine ? 'me' : ''}" data-q-row="${d.id}">
                         <td>
@@ -424,7 +423,7 @@ export function render(root, forcedRound = null) {
                         </td>
                         <td style="color:var(--dim);font-size:.88rem">${t.name}</td>
                         <td>
-                          <input type="text" class="rw-q-time" data-q-time="${d.id}" value="${curTime}" placeholder="${qualiGridOnly ? 'Optional (e.g. 1:27.412)' : 'e.g. 1:27.412'}" style="width:185px;padding:7px 10px;font-variant-numeric:tabular-nums">
+                          <input type="text" class="rw-q-time" data-q-time="${d.id}" placeholder="${qualiGridOnly ? 'Optional (e.g. 1:27.412)' : 'e.g. 1:27.412'}" style="width:185px;padding:7px 10px;font-variant-numeric:tabular-nums">
                         </td>
                       </tr>
                     `;
@@ -496,7 +495,6 @@ export function render(root, forcedRound = null) {
                     const t = teamById(d.team);
                     const isMine = d.team === s.teamId;
                     const curPos = gpPosMap[d.id];
-                    const curGap = gpGapMap[d.id] || '';
                     const qIdx = (qSaved && !qSaved.skipped && Array.isArray(qSaved.order)) ? qSaved.order.indexOf(d.id) : -1;
                     const gridBadge = qIdx !== -1 ? `P${qIdx + 1}` : '—';
                     const isFl = fastestLapId === d.id;
@@ -527,7 +525,7 @@ export function render(root, forcedRound = null) {
                           <button type="button" class="btn small ${isFl ? 'primary' : ''}" data-gp-fl="${d.id}" style="padding:4px 8px;font-size:.68rem">${isFl ? '★ FL' : 'FL'}</button>
                         </td>
                         <td>
-                          <input type="text" class="rw-gp-gap" data-gp-gap="${d.id}" value="${curGap}" placeholder="${curPos === 1 ? 'Winner time (opt)' : curPos === null ? 'DNF reason (opt)' : '+Gap (optional)'}" style="width:170px;padding:7px 10px;font-variant-numeric:tabular-nums">
+                          <input type="text" class="rw-gp-gap" data-gp-gap="${d.id}" placeholder="${curPos === 1 ? 'Winner time (opt)' : curPos === null ? 'DNF reason (opt)' : '+Gap (optional)'}" style="width:170px;padding:7px 10px;font-variant-numeric:tabular-nums">
                         </td>
                       </tr>
                     `;
@@ -544,6 +542,15 @@ export function render(root, forcedRound = null) {
         `}
       </div>
     `;
+
+    // User-entered text stays out of the HTML parser, including after a redraw.
+    root.querySelectorAll('[data-q-time]').forEach(input => {
+      input.value = qualiTimeMap[input.dataset.qTime] ?? '';
+    });
+    root.querySelectorAll('[data-gp-gap]').forEach(input => {
+      input.value = gpGapMap[input.dataset.gpGap] ?? '';
+    });
+    if (feedbackBanner) root.querySelector('#rw-feedback-title').textContent = feedbackBanner.title;
 
     // Track map retry fallback
     const mapImg = document.getElementById('rw-track-map');
@@ -562,8 +569,16 @@ export function render(root, forcedRound = null) {
     // Bind stage switchers
     const tabQ = document.getElementById('tab-quali-btn');
     const tabG = document.getElementById('tab-gp-btn');
-    if (tabQ) tabQ.onclick = () => { validationErr = ''; sessionStage = 'qualifying'; draw(); };
-    if (tabG) tabG.onclick = () => { validationErr = ''; sessionStage = 'gp'; draw(); };
+    function switchSession(stage) {
+      if (stage === sessionStage) return;
+      if (sessionStage === 'gp') captureGpInputs();
+      else captureQualiInputs();
+      validationErr = '';
+      sessionStage = stage;
+      draw();
+    }
+    if (tabQ) tabQ.onclick = () => switchSession('qualifying');
+    if (tabG) tabG.onclick = () => switchSession('gp');
 
     const rndSwitch = document.getElementById('rw-round-switcher');
     if (rndSwitch) {

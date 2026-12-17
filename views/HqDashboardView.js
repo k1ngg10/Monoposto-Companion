@@ -8,12 +8,10 @@ import {
   truePower,
   monopostoPower,
   wipe,
-  exportJSON,
-  importJSON,
   driverPriorityStatus,
   unmanufacturedBlueprints
-} from '../engine/store.js?v=20261022m';
-import { advance, agenda, prettyDate, fromISO, queueFacility, canAdvanceCalendar } from '../engine/timeEngine.js?v=20261022m';
+} from '../engine/store.js?v=20261218a';
+import { advance, agenda, prettyDate, fromISO, queueFacility, canAdvanceCalendar } from '../engine/timeEngine.js?v=20261218a';
 import { nextRace, nextUnloggedRace, CALENDAR } from '../data/calendar2026.js?v=20261022m';
 import { teamById } from '../data/teamsAndDrivers.js?v=20261022m';
 import { puById, puContractCost, computeSponsorEconomy } from '../data/sponsorsAndEngines.js?v=20261022m';
@@ -23,15 +21,15 @@ import {
   branchPhaseInfo,
   maxResearchSlots,
   maxManufactureSlots
-} from '../data/facilitiesCatalog.js?v=20261022m';
+} from '../data/facilitiesCatalog.js?v=20261218a';
 import { DEPARTMENTS } from '../data/partsCatalog.js?v=20261022m';
 import {
   researchQuote,
   startResearch,
   manufactureQuote,
   startManufacture
-} from '../engine/rdEngine.js?v=20261022m';
-import { topbarHTML, refreshHUD, floater, fmt$, openDeleteConfirmModal } from './shared.js?v=20261022m';
+} from '../engine/rdEngine.js?v=20261218a';
+import { topbarHTML, refreshHUD, floater, fmt$, openDeleteConfirmModal } from './shared.js?v=20261218a';
 
 let running = false;
 let rafId = null;
@@ -41,7 +39,7 @@ const DAY_SWEEP_MS = 1450; // Deliberate day-by-day pace (~1.45s per day) so pla
 let drawerMode = null; // null | 'research' | 'manufacture' | 'facility'
 let drawerMsg = '', drawerErr = false;
 
-const stop = () => {
+export const stop = () => {
   running = false;
   if (rafId) {
     cancelAnimationFrame(rafId);
@@ -188,7 +186,6 @@ export function render(root) {
         ${team.hqFull || hqCity} · Car power — true value <b style="color:#fff">${truePower().toFixed(2)}</b> · Monoposto input <b style="color:#fff">${monopostoPower()}</b>
         (the game takes integers; the fraction is real progress).<br>
         Save tools: <a href="#" id="exp">Export JSON</a> · <a href="#" id="imp">Import JSON</a> · <a href="#" id="wipe">Delete save</a>
-        <input type="file" id="impfile" accept=".json" style="display:none">
       </div>
     </div>`;
 
@@ -315,27 +312,11 @@ export function render(root) {
       };
     });
 
-    const exp = root.querySelector('#exp');
-    if (exp) {
-      exp.onclick = e => {
+    // Use the same file controls and confirmation flow as the header.
+    for (const [link, control] of [['exp', 'set-export'], ['imp', 'set-import']]) {
+      root.querySelector('#' + link).onclick = e => {
         e.preventDefault();
-        const blob = new Blob([exportJSON()], { type: 'application/json' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = 'monoposto-save.json';
-        a.click();
-      };
-    }
-    const impFile = root.querySelector('#impfile');
-    const imp = root.querySelector('#imp');
-    if (imp && impFile) {
-      imp.onclick = e => { e.preventDefault(); impFile.click(); };
-      impFile.onchange = () => {
-        const f = impFile.files[0];
-        if (!f) return;
-        f.text().then(t => {
-          try { importJSON(t); location.reload(); } catch { console.warn('Invalid save file.'); }
-        });
+        document.getElementById(control).click();
       };
     }
     const wipeBtn = root.querySelector('#wipe');
@@ -344,7 +325,7 @@ export function render(root) {
         e.preventDefault();
         stop();
         openDeleteConfirmModal(() => {
-          wipe();
+          if (!wipe()) return;
           document.documentElement.style.setProperty('--team', '#e10600');
           location.hash = '#/start';
         });
@@ -685,7 +666,7 @@ export function render(root) {
 
     slot.innerHTML = `
       <div class="hq-drawer-backdrop" id="hq-drawer-bg">
-        <div class="hq-drawer-modal glass" onclick="event.stopPropagation()">
+        <div class="hq-drawer-modal glass">
           <div class="hq-drawer-head">
             <div class="hq-drawer-tabs">
               <button class="rd-stab ${drawerMode === 'research' ? 'on' : ''}" data-switch-drawer="research">STEP A · RESEARCH (RP)</button>
@@ -702,7 +683,11 @@ export function render(root) {
       </div>
     `;
 
-    slot.querySelector('#hq-drawer-bg').onclick = () => { drawerMode = null; renderDrawer(); };
+    slot.querySelector('#hq-drawer-bg').onclick = event => {
+      if (event.target !== event.currentTarget) return;
+      drawerMode = null;
+      renderDrawer();
+    };
     slot.querySelector('#hq-drawer-close').onclick = () => { drawerMode = null; renderDrawer(); };
     slot.querySelectorAll('[data-switch-drawer]').forEach(b => {
       b.onclick = () => {

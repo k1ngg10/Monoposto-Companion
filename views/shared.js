@@ -1,8 +1,8 @@
 // Shared UI fragments — the HUD, top bar, Delete Championship confirmation modal,
 // and Interactive Driver Dossier & Contract Negotiation Modal.
-import { getState, playerTeam } from '../engine/store.js?v=20261022m';
+import { getState, playerTeam } from '../engine/store.js?v=20261218a';
 import { driversOfTeam, teamById } from '../data/teamsAndDrivers.js?v=20261022m';
-import { driverDossier, signDriverContract, isContractWindowOpen } from '../engine/driverMarketEngine.js?v=20261022m';
+import { driverDossier, signDriverContract, isContractWindowOpen } from '../engine/driverMarketEngine.js?v=20261218a';
 
 export const fmt$ = v => '$' + (+v).toFixed(2) + 'M';
 

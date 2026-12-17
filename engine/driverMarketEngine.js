@@ -2,8 +2,8 @@
 // Evaluates veteran retirement triggers, the 35% teammate hot-seat rule, Teammate Qualifying & Race H2H,
 // and Fan Rating / Car Power prestige gates for signing drivers in R12 (Spa) and R22 (Abu Dhabi).
 import { TEAMS, RESERVE_DRIVERS, activeDrivers, teamById, driversOfTeam, driverById } from '../data/teamsAndDrivers.js?v=20261022m';
-import { driverStandings } from './raceSimulator.js?v=20261022m';
-import { ensureDriverAndSyncState, teamMonopostoPower, driverLiveStats, log, save } from './store.js?v=20261022m';
+import { driverStandings } from './raceSimulator.js?v=20261218a';
+import { ensureDriverAndSyncState, teamMonopostoPower, driverLiveStats, log, save } from './store.js?v=20261218a';
 
 export function isContractWindowOpen(state) {
   const loggedCount = Object.keys(state?.results || {}).length;

@@ -12,10 +12,10 @@ import {
   branchPhaseInfo,
   syncLegacyFacilities,
   facilityEconomyStats
-} from '../data/facilitiesCatalog.js?v=20261022m';
-import { resolveResearch, resolveManufacture } from './rdEngine.js?v=20261022m';
-import { ensureAiState, tickAiTeamsRd, isRegAdaptationUnlocked, REG_FOCUS_MODES } from './aiRdEngine.js?v=20261022m';
-import { log, save } from './store.js?v=20261022m';
+} from '../data/facilitiesCatalog.js?v=20261218a';
+import { resolveResearch, resolveManufacture } from './rdEngine.js?v=20261218a';
+import { ensureAiState, tickAiTeamsRd, isRegAdaptationUnlocked, REG_FOCUS_MODES } from './aiRdEngine.js?v=20261218a';
+import { log, save } from './store.js?v=20261218a';
 
 // --- date helpers ------------------------------------------------------------
 export const DAY = 86400000;
@@ -42,7 +42,7 @@ export function canAdvanceCalendar(state) {
 
   // If the calendar has reached Qualifying Saturday of an unlogged round:
   if (state.date >= pending.sat) {
-    const hasQuali = !!state.quali?.[pending.round];
+    const hasQuali = Boolean(state.qualifying?.[pending.round] || state.quali?.[pending.round]);
     // Allow stepping from Qualifying Saturday to Grand Prix Sunday ONLY after Qualifying is logged
     if (state.date === pending.sat && hasQuali) {
       return { ok: true, pendingRace: pending };

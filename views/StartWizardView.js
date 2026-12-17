@@ -18,9 +18,9 @@ import {
   newSave,
   FACILITY_BASELINE_PRESETS,
   CASH_RESERVE_PRESETS
-} from '../engine/store.js?v=20261022m';
-import { applyTheme } from '../engine/themeEngine.js?v=20261022m';
-import { fmt$ } from './shared.js?v=20261022m';
+} from '../engine/store.js?v=20261218a';
+import { applyTheme } from '../engine/themeEngine.js?v=20261218a';
+import { fmt$ } from './shared.js?v=20261218a';
 
 const speedSum = t => driversOfTeam(t.id).reduce((a, d) => a + d.speed, 0);
 const ORDER = [...TEAMS].sort((a, b) => b.carPower - a.carPower || speedSum(b) - speedSum(a));
@@ -46,6 +46,7 @@ const W = {
   cashBaseline: 'none'
 };
 let rootEl = null;
+let onCreated;
 
 function defaultPuIdx(team) {
   const i = CUSTOMER_PUS.findIndex(p => p.id === team.pu);
@@ -217,7 +218,8 @@ function flip(kind, dir) {
   fillSlider(kind);
 }
 
-export function render(root) {
+export function render(root, afterCreate = () => { location.hash = '#/matrix'; }) {
+  onCreated = afterCreate;
   rootEl = root;
   W.teamIdx = Math.max(0, ORDER.findIndex(t => t.id === 'porsche'));
   W.puIdx = 0;
@@ -267,6 +269,7 @@ function draw() {
     <span class="wz-tag">NEW CHAMPIONSHIP</span>
     <h1 class="wz-title">BUILD YOUR 2026 SEASON</h1>
     <p class="wz-sub">Pick your team, lock in your engine, and configure your F1 My Team starting baselines.</p>
+    <button type="button" class="btn small" id="wz-restore">Import championship backup</button>
     <div class="foot" style="margin:0 0 8px">Testing? <a href="#" id="wz-demo">Create the S1 Porsche save instantly →</a></div>
 
     <section class="wz-section" id="wz-sec-team">
@@ -447,8 +450,9 @@ function draw() {
       cashBaseline: W.cashBaseline
     });
     applyTheme(s.teamId);
-    location.hash = '#/matrix';
+    onCreated();
   };
+  root.querySelector('#wz-restore').onclick = () => document.getElementById('set-import').click();
   const demo = root.querySelector('#wz-demo');
   if (demo) demo.onclick = e => {
     e.preventDefault();
@@ -462,6 +466,6 @@ function draw() {
       cashBaseline: 'none'
     });
     applyTheme(s.teamId);
-    location.hash = '#/matrix';
+    onCreated();
   };
 }

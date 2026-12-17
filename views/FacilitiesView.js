@@ -9,10 +9,10 @@ import {
   maxResearchSlots,
   maxManufactureSlots,
   hasDualBuild
-} from '../data/facilitiesCatalog.js?v=20261022m';
-import { getState, playerTeam } from '../engine/store.js?v=20261022m';
-import { queueFacility, prettyDate } from '../engine/timeEngine.js?v=20261022m';
-import { topbarHTML, fmt$ } from './shared.js?v=20261022m';
+} from '../data/facilitiesCatalog.js?v=20261218a';
+import { getState, playerTeam } from '../engine/store.js?v=20261218a';
+import { queueFacility, prettyDate } from '../engine/timeEngine.js?v=20261218a';
+import { topbarHTML, fmt$ } from './shared.js?v=20261218a';
 
 let activeBranch = 'all';
 let msg = '', msgErr = false;

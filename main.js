@@ -1,17 +1,17 @@
 // Entry point + hash router. No save → championship creation; save → Matrix.
-import { hasSave, getState, wipe, exportJSON, importJSON } from './engine/store.js?v=20261022m';
-import { applyTheme } from './engine/themeEngine.js?v=20261022m';
-import { openDeleteConfirmModal } from './views/shared.js?v=20261022m';
-import { render as StartWizard } from './views/StartWizardView.js?v=20261022m';
-import { render as ChampionshipMatrix } from './views/ChampionshipMatrixView.js?v=20261022n';
-import { render as HQ } from './views/HqDashboardView.js?v=20261022m';
-import { render as RaceWeekend } from './views/RaceWeekendView.js?v=20261022m';
-import { render as ResearchDev } from './views/ResearchDevView.js?v=20261022m';
-import { render as Facilities } from './views/FacilitiesView.js?v=20261022m';
-import { render as Standings } from './views/StandingsView.js?v=20261022m';
-import { render as DevGraph } from './views/DevGraphView.js?v=20261022m';
-import { render as SponsorsStaff } from './views/SponsorsStaffView.js?v=20261022m';
-import { render as DriverMarket } from './views/DriverMarketView.js?v=20261022m';
+import { hasSave, getState, wipe, recoveryJSON, exportJSON, importJSON } from './engine/store.js?v=20261218a';
+import { applyTheme } from './engine/themeEngine.js?v=20261218a';
+import { openDeleteConfirmModal } from './views/shared.js?v=20261218a';
+import { render as StartWizard } from './views/StartWizardView.js?v=20261218a';
+import { render as ChampionshipMatrix } from './views/ChampionshipMatrixView.js?v=20261218a';
+import { render as HQ, stop as stopClock } from './views/HqDashboardView.js?v=20261218a';
+import { render as RaceWeekend } from './views/RaceWeekendView.js?v=20261218a';
+import { render as ResearchDev } from './views/ResearchDevView.js?v=20261218a';
+import { render as Facilities } from './views/FacilitiesView.js?v=20261218a';
+import { render as Standings } from './views/StandingsView.js?v=20261218a';
+import { render as DevGraph } from './views/DevGraphView.js?v=20261218a';
+import { render as SponsorsStaff } from './views/SponsorsStaffView.js?v=20261218a';
+import { render as DriverMarket } from './views/DriverMarketView.js?v=20261218a';
 
 const ROUTES = {
   start: StartWizard, matrix: ChampionshipMatrix, hq: HQ, race: RaceWeekend, rd: ResearchDev,
@@ -20,16 +20,35 @@ const ROUTES = {
 };
 
 function route() {
+  stopClock();
+  const app = document.getElementById('app');
+  if (recoveryJSON() !== null) {
+    document.getElementById('siteheader').style.display = 'none';
+    app.innerHTML = `<section class="hero">
+      <h1>Championship could not be loaded</h1>
+      <p>Your original save is still stored. Download a copy before restoring a backup.</p>
+      <button class="btn" id="recover">Download original JSON</button>
+      <button class="btn" id="restore">Import backup</button>
+      <button class="btn" id="reset">Delete unreadable save…</button>
+    </section>`;
+    app.querySelector('#recover').onclick = () => document.getElementById('set-export').click();
+    app.querySelector('#restore').onclick = () => document.getElementById('set-import').click();
+    app.querySelector('#reset').onclick = () => document.getElementById('set-delete').click();
+    return;
+  }
   let h = (location.hash || '#/matrix').replace('#/', '');
   if (!hasSave()) h = 'start';
-  else if (h === 'start' || !ROUTES[h]) h = 'matrix';
+  else if (h === 'start' || !Object.hasOwn(ROUTES, h)) h = 'matrix';
   if (hasSave()) applyTheme(getState().teamId);
   document.getElementById('siteheader').style.display = hasSave() ? 'flex' : 'none';
   document.getElementById('mainnav').style.display = hasSave() ? 'flex' : 'none';
   document.querySelectorAll('#mainnav a').forEach(a => a.classList.toggle('on', a.dataset.route === h));
-  const app = document.getElementById('app');
   app.style.paddingLeft = '';   // Race Weekend sets this for its side ribbon
-  ROUTES[h](app);
+  if (h === 'start') StartWizard(app, () => {
+    if (location.hash === '#/matrix') route();
+    else location.hash = '#/matrix';
+  });
+  else ROUTES[h](app);
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
@@ -46,7 +65,7 @@ route();
   document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) close(); });
   document.getElementById('set-export').addEventListener('click', () => {
     close();
-    const blob = new Blob([exportJSON()], { type: 'application/json' });
+    const blob = new Blob([recoveryJSON() ?? exportJSON()], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'monoposto-save.json';
@@ -58,20 +77,25 @@ route();
     e.target.value = '';
     if (!file) return;
     try {
-      importJSON(await file.text());
-      close();
-      location.hash = '#/matrix';
-      route();
+      if (file.size > 32 * 1024 * 1024) throw new Error('File too large');
+      const text = await file.text();
+      if ((hasSave() || recoveryJSON() !== null) &&
+          !confirm('Replace this championship with the selected backup? Export your current save first if you want to keep it.')) return;
+      importJSON(text);
     } catch {
-      console.warn('Invalid Monoposto save file.');
+      alert('Import failed. Check the save format and browser storage space. Your current save was not replaced.');
+      return;
     }
+    close();
+    if (location.hash === '#/matrix') route();
+    else location.hash = '#/matrix';
   });
   document.getElementById('set-delete').addEventListener('click', e => {
     e.preventDefault();
     e.stopPropagation();
     close();
     openDeleteConfirmModal(() => {
-      wipe();
+      if (!wipe()) return;
       document.documentElement.style.setProperty('--team', '#e10600');
       if (location.hash === '#/start') route();
       else location.hash = '#/start';

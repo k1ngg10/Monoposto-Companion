@@ -28,7 +28,7 @@ const svgBackdrop = (accent, gridColor, label) =>
       <line x1="920" y1="140" x2="1240" y2="140" stroke="#ffffff" stroke-opacity="0.35" stroke-width="6"/>
       <path d="M180 820 L480 620 L1120 620 L1420 820 Z" stroke="${accent}" stroke-opacity="0.28"/>
     </g>
-    <text x="1540" y="860" text-anchor="end" fill="#ffffff" fill-opacity="0.04" font-family="sans-serif" font-weight="900" font-size="96" letter-spacing="12">${label}</text>
+    <text x="1540" y="860" text-anchor="end" fill="#ffffff" fill-opacity="0.04" font-family="sans-serif" font-weight="900" font-size="96" letter-spacing="12">${label.replaceAll('&', '&amp;')}</text>
   </svg>`);
 
 export const FACILITY_BACKDROPS = {

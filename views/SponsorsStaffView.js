@@ -2,9 +2,9 @@
 // Only the 2 active sponsors show objective cards; the other two pay 35% passive board retainer.
 import { sponsorsOfTeam, puById, puContractCost, sponsorBreakdown, computeSponsorEconomy } from '../data/sponsorsAndEngines.js?v=20261022m';
 import { teamById } from '../data/teamsAndDrivers.js?v=20261022m';
-import { STAFF } from '../data/facilitiesCatalog.js?v=20261022m';
-import { getState, save, log } from '../engine/store.js?v=20261022m';
-import { topbarHTML, fmt$ } from './shared.js?v=20261022m';
+import { STAFF } from '../data/facilitiesCatalog.js?v=20261218a';
+import { getState, save, log } from '../engine/store.js?v=20261218a';
+import { topbarHTML, fmt$ } from './shared.js?v=20261218a';
 
 let msg = '', msgErr = false;
 

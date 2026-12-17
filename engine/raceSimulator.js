@@ -4,9 +4,9 @@
 import { CALENDAR } from '../data/calendar2026.js?v=20261022m';
 import { TEAMS, activeDrivers, driversOfTeam, teamById, driverById } from '../data/teamsAndDrivers.js?v=20261022m';
 import { computeSponsorEconomy } from '../data/sponsorsAndEngines.js?v=20261022m';
-import { facilityEconomyStats, hasFacilityNode } from '../data/facilitiesCatalog.js?v=20261022m';
-import { recalculateAtrMultipliers } from './aiRdEngine.js?v=20261022m';
-import { log, ensureDriverAndSyncState, teamMonopostoPower } from './store.js?v=20261022m';
+import { facilityEconomyStats, hasFacilityNode } from '../data/facilitiesCatalog.js?v=20261218a';
+import { recalculateAtrMultipliers } from './aiRdEngine.js?v=20261218a';
+import { log, ensureDriverAndSyncState, teamMonopostoPower } from './store.js?v=20261218a';
 
 export const POINTS_TABLE = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 export const pointsFor = (pos, isFastestLap = false) => {
@@ -219,21 +219,20 @@ export function evaluateDriverEvolution(state, upToRound) {
 // Logs full 24-driver Grand Prix results, points, FIA Prize Cash, Telemetry RP, and Fan Rating
 export function logResult(state, round, entries, conditions, laps, extras = {}) {
   ensureDriverAndSyncState(state);
-  const isFirstLogForRound = !state.results[round];
+  const previous = state.results[round];
+  const isFirstLogForRound = !previous;
 
-  // If re-logging an already logged round, reverse its previous points, cash, RP, and Fan Rating first
-  if (state.results[round]) {
-    const prev = state.results[round];
-    const prevFl = prev.fastestLap || null;
-    for (const [driverId, pos] of Object.entries(prev.entries || {})) {
-      if (pos) {
+  // Reverse previous points, cash and Fan Rating. RP is adjusted by the net difference below.
+  if (previous) {
+    const prevFl = previous.fastestLap || null;
+    for (const [driverId, pos] of Object.entries(previous.entries || {})) {
+      if (pos && state.points[driverId]) {
         state.points[driverId] = Math.max(0, (state.points[driverId] || 0) - pointsFor(pos, prevFl === driverId));
       }
     }
-    if (prev.rewards) {
-      state.cash = +(state.cash - (prev.rewards.totalCashM || 0)).toFixed(2);
-      state.rp = Math.max(0, state.rp - (prev.rewards.totalRp || 0));
-      state.fanRating = Math.min(100, Math.max(1, (state.fanRating || 12) - (prev.rewards.fanDelta || 0)));
+    if (previous.rewards) {
+      state.cash = +(state.cash - (previous.rewards.totalCashM || 0)).toFixed(2);
+      state.fanRating = Math.min(100, Math.max(1, (state.fanRating || 12) - (previous.rewards.fanDelta || 0)));
     }
   }
 
@@ -336,7 +335,9 @@ export function logResult(state, round, entries, conditions, laps, extras = {}) 
   const appliedFanDelta = nextFan - prevFan;
 
   state.cash = +(state.cash + totalCashM).toFixed(2);
-  state.rp += totalRp;
+  // Apply the net correction before clamping. Spent RP must not be
+  // re-issued just because an unchanged classification is submitted again.
+  state.rp = Math.max(0, state.rp + totalRp - (previous?.rewards?.totalRp || 0));
   state.fanRating = nextFan;
 
   const rewards = {
@@ -365,18 +366,18 @@ export function logResult(state, round, entries, conditions, laps, extras = {}) 
     fastestLap,
     conditions,
     laps,
-    date: state.date,
+    date: previous?.date ?? state.date,
     rewards
   };
 
   // 4. Deplete temporary Spec Upgrade boosts (1-2 races for lower teams, 2-3 for top teams) & evaluate 24-Driver Evolution
   const specEvents = isFirstLogForRound ? depleteSpecUpgradeEffects(state) : [];
-  const evoShifts = evaluateDriverEvolution(state, round);
+  const evoShifts = evaluateDriverEvolution(state, Math.max(...Object.keys(state.results).map(Number)));
   const driverShifts = [...specEvents, ...evoShifts];
 
   // 5. Trigger FIA ATR Wind Tunnel Reset at Round 7 (Canada) & Round 14 (Netherlands)
   let atrResetTable = null;
-  if (round === 7 || round === 14) {
+  if (isFirstLogForRound && (round === 7 || round === 14)) {
     atrResetTable = recalculateAtrMultipliers(state, round, constructorStandings(state));
   }
 

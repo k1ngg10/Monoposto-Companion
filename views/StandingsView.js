@@ -1,9 +1,9 @@
 // STANDINGS — Broadcast timing-tower tables for all 24 drivers and 12 constructors,
 // computed from full-grid logged race results.
 import { teamById } from '../data/teamsAndDrivers.js?v=20261022m';
-import { getState, teamTruePower, driverLiveStats } from '../engine/store.js?v=20261022m';
-import { driverStandings, constructorStandings } from '../engine/raceSimulator.js?v=20261022m';
-import { openDriverDossierModal, topbarHTML } from './shared.js?v=20261022m';
+import { getState, teamTruePower, driverLiveStats } from '../engine/store.js?v=20261218a';
+import { driverStandings, constructorStandings } from '../engine/raceSimulator.js?v=20261218a';
+import { openDriverDossierModal, topbarHTML } from './shared.js?v=20261218a';
 
 export function render(root) {
   const s = getState();

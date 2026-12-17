@@ -2,12 +2,14 @@
 // Persists to localStorage; JSON export/import for backup (SPEC §1).
 import { TEAMS, DRIVERS, RESERVE_DRIVERS, teamById, tierOf, ENTRY_TIERS, driversOfTeam, driverById, activeDrivers } from '../data/teamsAndDrivers.js?v=20261022m';
 import { computeSponsorEconomy, puContractCost, puById, sponsorsOfTeam } from '../data/sponsorsAndEngines.js?v=20261022m';
-import { initialFacilityNodes, syncLegacyFacilities, allFacilityNodes, hasFacilityNode } from '../data/facilitiesCatalog.js?v=20261022m';
+import { initialFacilityNodes, syncLegacyFacilities, allFacilityNodes, hasFacilityNode } from '../data/facilitiesCatalog.js?v=20261218a';
 import { initialPartsState, partById } from '../data/partsCatalog.js?v=20261022m';
-import { ensureAiState, computeSeason2Preview } from './aiRdEngine.js?v=20261022m';
+import { ensureAiState, computeSeason2Preview } from './aiRdEngine.js?v=20261218a';
+import { parseSave } from './saveValidation.js';
 
 const KEY = 'monoposto-companion-save-v1';
-let memoryFallback = null;
+let unreadableSave = null;
+let storageWarning = false;
 
 export const CASH_RESERVE_PRESETS = {
   none:        { id: 'none',        label: 'None',        cashM: 0,    desc: '+$0.00M — Start strictly with your Day 1 Sponsor Signing Cash minus Power Unit cost.' },
@@ -84,18 +86,16 @@ export function ensureDriverAndSyncState(s) {
 
 function migrate(s) {
   if (!s || typeof s !== 'object' || !s.teamId) return s;
-  let dirty = false;
   const board = sponsorsOfTeam(s.teamId);
   if (board.length) {
-    const validIds = (s.activeSponsors || []).filter(id => board.some(sp => sp.id === id));
-    if (validIds.length < 2) {
-      const nextIds = [...validIds];
+    const validIds = [...new Set((s.activeSponsors || []).filter(id => board.some(sp => sp.id === id)))];
+    if (validIds.length !== 2 || s.activeSponsors.length !== 2) {
+      const nextIds = validIds.slice(0, 2);
       for (const sp of board) {
         if (nextIds.length >= 2) break;
         if (!nextIds.includes(sp.id)) nextIds.push(sp.id);
       }
       s.activeSponsors = nextIds;
-      dirty = true;
     }
   }
   if (typeof s.puCost === 'undefined') {
@@ -105,14 +105,12 @@ function migrate(s) {
     const cost = puContractCost(team, pu);
     s.signingCash = spEcon.signingCashM;
     s.puCost = cost;
-    dirty = true;
   }
   if (!s.facilityNodes || typeof s.facilityNodes !== 'object') {
     const wt = s.facilities?.windtunnel || 1;
     const lvl = wt >= 3 ? 'extensive' : wt === 2 ? 'advanced' : 'basic';
     s.facilityNodes = initialFacilityNodes(lvl);
     syncLegacyFacilities(s);
-    dirty = true;
   }
   if (s.parts && typeof s.parts === 'object') {
     for (const [, p] of Object.entries(s.parts)) {
@@ -121,27 +119,40 @@ function migrate(s) {
         const copies = p.copies || 0;
         p.car1 = copies >= 1 ? res : 0;
         p.car2 = copies >= 2 ? res : 0;
-        dirty = true;
       }
     }
   }
   ensureDriverAndSyncState(s);
-  if (dirty) {
-    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {}
-  }
   return s;
 }
 
+function warnStorage() {
+  if (storageWarning) return;
+  storageWarning = true;
+  globalThis.alert?.('Browser storage is unavailable or full. Export your save before leaving this tab.');
+}
+
 function load() {
-  try {
-    const raw = localStorage.getItem(KEY);
-    return raw ? migrate(JSON.parse(raw)) : null;
-  } catch { return memoryFallback; }
+  let raw;
+  try { raw = localStorage.getItem(KEY); }
+  catch { warnStorage(); return null; }
+  if (raw === null) return null;
+  try { return migrate(parseSave(raw)); }
+  catch {
+    // Preserve the original bytes and offer a recovery download.
+    unreadableSave = raw;
+    return null;
+  }
 }
+
 function persist() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); }
-  catch { memoryFallback = state; }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    storageWarning = false;
+  } catch { warnStorage(); }
 }
+
+export function recoveryJSON() { return unreadableSave; }
 
 let state = load();
 
@@ -248,8 +259,14 @@ export function newSave({
 
 export function save() { persist(); }
 export function wipe() {
+  try { localStorage.removeItem(KEY); }
+  catch {
+    globalThis.alert?.('Could not delete the stored championship.');
+    return false;
+  }
   state = null;
-  try { localStorage.removeItem(KEY); } catch { memoryFallback = null; }
+  unreadableSave = null;
+  return true;
 }
 export function log(type, detail = {}) {
   if (!state) return;
@@ -552,9 +569,11 @@ export function unmanufacturedBlueprints(s = state) {
 
 export function exportJSON() { return JSON.stringify(state, null, 2); }
 export function importJSON(text) {
-  const parsed = JSON.parse(text);
-  if (!parsed || parsed.version !== 1 || !parsed.teamId) throw new Error('Not a valid save file');
-  state = migrate(parsed);
-  persist();
+  const candidate = migrate(parseSave(text));
+  // A failed write must leave both the previous save and the open career intact.
+  localStorage.setItem(KEY, JSON.stringify(candidate));
+  state = candidate;
+  unreadableSave = null;
+  storageWarning = false;
   return state;
 }

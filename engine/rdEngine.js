@@ -9,9 +9,9 @@ import {
   hasFacilityNode,
   maxResearchSlots,
   maxManufactureSlots
-} from '../data/facilitiesCatalog.js?v=20261022m';
-import { addDays } from './timeEngine.js?v=20261022m';
-import { log, driverPriorityStatus } from './store.js?v=20261022m';
+} from '../data/facilitiesCatalog.js?v=20261218a';
+import { addDays } from './timeEngine.js?v=20261218a';
+import { log, driverPriorityStatus } from './store.js?v=20261218a';
 
 export function debutRound(isoDate) {
   const race = CALENDAR.find(r => r.sun >= isoDate);

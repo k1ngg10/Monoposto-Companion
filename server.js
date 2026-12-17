@@ -1,30 +1,29 @@
-import express from 'express';
-import path from 'path';
-import { fileURLToPath } from 'url';
+// Loopback-only development server. Serve just the static client, never the
+// project root, save exports, configuration, or dependencies.
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname } from 'node:path';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const types = {
+  '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp',
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.woff2': 'font/woff2', '.ttf': 'font/ttf'
+};
+const publicFile = /^(?:index\.html|main\.js|(?:views|engine|data)\/[\w-]+\.js|css\/[\w-]+\.css|assets\/(?:[\w-]+\/)*[\w-]+\.(?:svg|png|webp|jpe?g|woff2|ttf))$/;
 
-const app = express();
-const PORT = 3000;
-
-app.use((req, res, next) => {
-  if (req.path.startsWith('/assets/') || req.path.endsWith('.svg') || req.path.endsWith('.woff2') || req.path.endsWith('.ttf')) {
-    res.setHeader('Cache-Control', 'public, max-age=86400');
-  } else {
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
+createServer(async (req, res) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Cache-Control', 'no-store');
+  if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(405).end();
+  const path = req.url.split('?')[0];
+  const file = path === '/' ? 'index.html' : path.slice(1);
+  if (!path.startsWith('/') || !publicFile.test(file)) return res.writeHead(404).end();
+  try {
+    const bytes = await readFile(new URL(file, import.meta.url));
+    res.writeHead(200, { 'Content-Type': types[extname(file)] });
+    res.end(bytes);
+  } catch {
+    res.writeHead(404).end();
   }
-  next();
-});
-
-app.use(express.static(__dirname));
-
-app.use((_req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
-});
-
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Server listening on http://0.0.0.0:${PORT}`);
-});
+}).listen(3000, '127.0.0.1', () => console.log('Server listening on http://127.0.0.1:3000'));

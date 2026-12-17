@@ -5,7 +5,7 @@
 // 3. Interactive FIA ATR Wind Tunnel Reset & Round 16–22 Next-Season Regulation Focus Selector
 // 4. Interactive Contract Radar (click any driver or Reserve Pool member to open their Dossier & Contract Modal)
 import { TEAMS, RESERVE_DRIVERS, driversOfTeam, teamById, logoOf } from '../data/teamsAndDrivers.js?v=20261022m';
-import { CALENDAR } from '../data/calendar2026.js?v=20261022m';
+import { CALENDAR, nextUnloggedRace } from '../data/calendar2026.js?v=20261022m';
 import {
   getState,
   save,
@@ -15,17 +15,17 @@ import {
   driverLiveStats,
   getMonopostoDiffs,
   confirmMonopostoSync
-} from '../engine/store.js?v=20261022m';
+} from '../engine/store.js?v=20261218a';
 import {
   ensureAiState,
   isRegAdaptationUnlocked,
   regulationProtectionPct,
   REG_FOCUS_MODES
-} from '../engine/aiRdEngine.js?v=20261022m';
-import { constructorStandings } from '../engine/raceSimulator.js?v=20261022m';
-import { contractWindowReport } from '../engine/driverMarketEngine.js?v=20261022m';
-import { prettyDate, daysBetween } from '../engine/timeEngine.js?v=20261022m';
-import { openDriverDossierModal } from './shared.js?v=20261022m';
+} from '../engine/aiRdEngine.js?v=20261218a';
+import { constructorStandings } from '../engine/raceSimulator.js?v=20261218a';
+import { contractWindowReport } from '../engine/driverMarketEngine.js?v=20261218a';
+import { prettyDate, daysBetween } from '../engine/timeEngine.js?v=20261218a';
+import { openDriverDossierModal } from './shared.js?v=20261218a';
 
 let matrixViewMode = 'all'; // 'all' | 'sliders' | 'rdspy'
 
@@ -111,9 +111,9 @@ export function render(root) {
   ensureAiState(s);
   const me = playerTeam();
   const loggedRounds = Object.keys(s.results || {}).length;
-  const currentRound = Math.min(22, loggedRounds + 1);
-  const race = CALENDAR.find(r => r.round === currentRound);
-  const next = race;
+  const pending = nextUnloggedRace(s);
+  const next = pending || CALENDAR[CALENDAR.length - 1];
+  const currentRound = next.round;
   const constructors = constructorStandings(s);
   const { report } = contractWindowReport(s);
 
@@ -371,13 +371,15 @@ export function render(root) {
           </div>
           <div class="mx-mini mx-next">
             <div class="mx-mini-title">CHAMPIONSHIP ROUND TRACKER</div>
-            <div class="mx-next-round">ROUND ${next.round} OF 22 ${raceReady ? '<span style="color:var(--green)">· LIVE NOW</span>' : `<span style="color:var(--gold)">· IN ${daysToQuali}D</span>`}</div>
+            <div class="mx-next-round">ROUND ${next.round} OF 22 ${!pending ? '· SEASON COMPLETE' : raceReady ? '<span style="color:var(--green)">· LIVE NOW</span>' : `<span style="color:var(--gold)">· IN ${daysToQuali}D</span>`}</div>
             <div class="mx-next-gp">${next.flag} ${next.country.toUpperCase()}</div>
             <div class="mx-next-circuit">${next.circuit.toUpperCase()}</div>
             <div class="mx-next-meta">${next.laps} LAPS &nbsp;·&nbsp; ${next.lapKm.toFixed(3)} KM &nbsp;·&nbsp; ${(next.laps * next.lapKm).toFixed(1)} KM</div>
             <div class="mx-next-meta">HQ DATE: <b>${prettyDate(s.date).toUpperCase()}</b> &nbsp;·&nbsp; GP: <b>${prettyDate(next.sun).toUpperCase()} ${seasonYear}</b></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
-              ${raceReady
+              ${!pending
+                ? '<a class="btn primary small" href="#/race">REVIEW SEASON →</a>'
+                : raceReady
                 ? `<a class="btn primary small" href="#/race">+ LOG RACE WEEKEND →</a>`
                 : `<a class="btn primary small" href="#/hq">ADVANCE CLOCK AT HQ (${daysToQuali}D TO QUALI) →</a><a class="btn small" href="#/race">RACE CONTROL</a>`}
             </div>

@@ -1,7 +1,7 @@
 // AI R&D ENGINE — Background 11-Team R&D Simulation, FIA ATR Wind Tunnel Resets (R7 & R14),
 // Round 16–22 Next-Season Technical Directive Spec Allocation, and Season 2 Rollover.
 import { TEAMS, teamById } from '../data/teamsAndDrivers.js?v=20261022m';
-import { engineeringPhase } from '../data/facilitiesCatalog.js?v=20261022m';
+import { engineeringPhase } from '../data/facilitiesCatalog.js?v=20261218a';
 
 // Deterministic per-team weekly DP rates and upgrade queues by Constructor Tier
 export const AI_TEAM_PROFILES = {
@@ -217,8 +217,8 @@ export function recalculateAtrMultipliers(state, round, orderedConstructors) {
       const ai = state.aiTeams[teamId];
       if (!ai) return;
       // If a Tier 3 team is inside the Top 8 by Round 14, or a Tier 2 team is inside the Top 4, they reinvest prize purse into +1 Facility Phase
-      if (ai.facilityPhase === 1 && idx <= 8) ai.facilityPhase = 2;
-      else if (ai.facilityPhase === 2 && idx <= 4) ai.facilityPhase = 3;
+      if (ai.facilityPhase === 1 && idx < 8) ai.facilityPhase = 2;
+      else if (ai.facilityPhase === 2 && idx < 4) ai.facilityPhase = 3;
     });
   }
 

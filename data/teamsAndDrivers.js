@@ -3,6 +3,7 @@
 // Team logos: `logo` is an SVG file in assets/logos/ (user-supplied links,
 // 2026-10-21). Marks that only exist as PNG/JPG live in logoData.js as
 // data URIs — resolve a team's mark with logoOf(), never team.logo alone.
+import { EXTRA_TEAMS } from './constructors.js';
 import { LOGO_DATA } from './logoData.js?v=20261022m';
 export const logoOf = t => LOGO_DATA[t.id] || t.logo || null;
 
@@ -26,13 +27,13 @@ export const TEAMS = [
     logo: 'assets/logos/team-mercedes.svg', logoBg: 'linear-gradient(160deg, #e4e6eb, #aeb3bc)', wellBg: 'linear-gradient(160deg, #e4e6eb, #9ea4ae)' },
   { id: 'byd',      name: 'BYD Huawei',            short: 'BYD', color: '#c8102e', carPower: 5, pu: 'tbd',         works: false, aiTier: 2,
     hq: 'Shenzhen',       hqFull: 'Shenzhen, Guangdong, China',
-    logo: 'assets/logos/team-byd.svg' },
+    logo: 'assets/logos/team-byd.svg', wellBg: '#fff', logoBg: '#fff' },
   { id: 'audi',     name: 'Audi Revolut',          short: 'AUD', color: '#c7c7cc', carPower: 5, pu: 'audi',        works: true,  aiTier: 2,
     hq: 'Hinwil',         hqFull: 'Hinwil, Zürich, Switzerland',
-    logo: 'assets/logos/team-audi.svg' },
+    logo: 'assets/logos/team-audi.svg', wellBg: '#fff', logoBg: '#fff' },
   { id: 'bmw',      name: 'BMW M iQOO',            short: 'BMW', color: '#ffd500', carPower: 4, pu: 'tbd',         works: false, aiTier: 3,
     hq: 'Munich',         hqFull: 'Munich, Bavaria, Germany',
-    logo: 'assets/logos/team-bmw.svg' },
+    logo: 'assets/logos/team-bmw.svg', wellBg: '#151c2a', logoBg: '#151c2a' },
   { id: 'aston',    name: 'Aston Martin Aramco',   short: 'AMR', color: '#229971', carPower: 5, pu: 'honda',       works: false, aiTier: 2,
     hq: 'Silverstone',    hqFull: 'Silverstone, Northamptonshire, United Kingdom',
     logo: null, logoBg: 'linear-gradient(160deg, #28ad80, #177555)', wellBg: 'linear-gradient(160deg, #28ad80, #146348)' },
@@ -101,7 +102,32 @@ export const RESERVE_DRIVERS = [
   { id: 'ARO', name: 'Paul Aron',       first: 'Paul',     last: 'ARON',       no: 97, team: null, speed: 7, risk: 8, age: 22, salaryM: 1.0, pedigree: 'rookie', titles: 0, tenureYears: 0, isReserve: true, bio: 'F2 Rookie Podium Contender · Reserve Pool' }
 ];
 
-export const teamById = id => TEAMS.find(t => t.id === id);
+// The defaults stay immutable across careers. The save contains only the
+// selected constructor IDs and roster, never arbitrary HTML or image URLs.
+export const TEAM_POOL = [...TEAMS, ...EXTRA_TEAMS];
+export const teamById = id => TEAM_POOL.find(t => t.id === id);
+export const teamsFor = s => s?.grid ? s.grid.map(teamById) : TEAMS;
+export const availableReserves = s => RESERVE_DRIVERS.filter(r =>
+  !activeDrivers(s).some(d => d.id === r.id || d.no === r.no));
+
+export const EXTRA_DRIVERS = [
+  ['GAS', 'Pierre', 'Gasly', 10, 'alpine', 8, 6, 30],
+  ['COL', 'Franco', 'Colapinto', 43, 'alpine', 7, 8, 23],
+  ['LAW', 'Liam', 'Lawson', 30, 'rb', 7, 7, 24],
+  ['LIN', 'Arvid', 'Lindblad', 41, 'rb', 7, 8, 18],
+  ['TSU', 'Yuki', 'Tsunoda', 22, null, 7, 7, 26],
+  ['RIC', 'Daniel', 'Ricciardo', 3, null, 7, 6, 36],
+  ['VET', 'Sebastian', 'Vettel', 53, null, 8, 5, 38],
+  ['MSC', 'Mick', 'Schumacher', 47, null, 7, 6, 27],
+  ['MAG', 'Kevin', 'Magnussen', 21, null, 7, 8, 33],
+  ['GIO', 'Antonio', 'Giovinazzi', 36, null, 7, 6, 32]
+].map(([id, first, family, no, team, speed, risk, age]) => ({
+  id, first, last: family.toUpperCase(), name: first + ' ' + family, no, team, speed, risk, age,
+  salaryM: speed === 8 ? 3 : 1.5, pedigree: id === 'VET' ? 'champion' : age <= 23 ? 'rookie' : 'established',
+  titles: id === 'VET' ? 4 : 0, tenureYears: 1
+}));
+export const DRIVER_POOL = [...DRIVERS, ...EXTRA_DRIVERS, ...RESERVE_DRIVERS];
+
 
 // Supports custom driver roster overrides when contracts change in Season 1 R12 / R22 or Season 2
 export function activeDrivers(state = null) {
@@ -113,7 +139,7 @@ export function activeDrivers(state = null) {
 
 export const driverById = (id, state = null) => {
   const list = activeDrivers(state);
-  return list.find(d => d.id === id) || DRIVERS.find(d => d.id === id) || RESERVE_DRIVERS.find(d => d.id === id) || null;
+  return list.find(d => d.id === id) || DRIVER_POOL.find(d => d.id === id) || null;
 };
 
 export const driversOfTeam = (teamId, state = null) => {

@@ -4,8 +4,8 @@
 // weekly tick (including 11-team AI background R&D and Fan Rating merchandise income),
 // and race-weekend arrivals.
 import { CALENDAR, nextRace, nextUnloggedRace } from '../data/calendar2026.js?v=20261022m';
-import { teamById } from '../data/teamsAndDrivers.js?v=20261022m';
-import { computeSponsorEconomy } from '../data/sponsorsAndEngines.js?v=20261022m';
+import { teamById } from '../data/teamsAndDrivers.js?v=grid1';
+import { computeSponsorEconomy } from '../data/sponsorsAndEngines.js?v=grid1';
 import {
   facilityNodeById,
   hasFacilityNode,
@@ -13,9 +13,9 @@ import {
   syncLegacyFacilities,
   facilityEconomyStats
 } from '../data/facilitiesCatalog.js?v=20261218a';
-import { resolveResearch, resolveManufacture } from './rdEngine.js?v=20261218a';
-import { ensureAiState, tickAiTeamsRd, isRegAdaptationUnlocked, REG_FOCUS_MODES } from './aiRdEngine.js?v=20261218a';
-import { log, save } from './store.js?v=20261218a';
+import { resolveResearch, resolveManufacture } from './rdEngine.js?v=grid1';
+import { ensureAiState, tickAiTeamsRd, isRegAdaptationUnlocked, REG_FOCUS_MODES } from './aiRdEngine.js?v=grid1';
+import { log, save } from './store.js?v=grid1';
 
 // --- date helpers ------------------------------------------------------------
 export const DAY = 86400000;

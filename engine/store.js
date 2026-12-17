@@ -1,11 +1,12 @@
 // STORE — the live save state. Single source of truth for the career.
 // Persists to localStorage; JSON export/import for backup (SPEC §1).
-import { TEAMS, DRIVERS, RESERVE_DRIVERS, teamById, tierOf, ENTRY_TIERS, driversOfTeam, driverById, activeDrivers } from '../data/teamsAndDrivers.js?v=20261022m';
-import { computeSponsorEconomy, puContractCost, puById, sponsorsOfTeam } from '../data/sponsorsAndEngines.js?v=20261022m';
+import { checkGrid } from "./grid.js";
+import { TEAMS, teamsFor, DRIVER_POOL, DRIVERS, RESERVE_DRIVERS, teamById, tierOf, ENTRY_TIERS, driversOfTeam, driverById, activeDrivers } from '../data/teamsAndDrivers.js?v=grid1';
+import { computeSponsorEconomy, puContractCost, puById, sponsorsOfTeam } from '../data/sponsorsAndEngines.js?v=grid1';
 import { initialFacilityNodes, syncLegacyFacilities, allFacilityNodes, hasFacilityNode } from '../data/facilitiesCatalog.js?v=20261218a';
 import { initialPartsState, partById } from '../data/partsCatalog.js?v=20261022m';
-import { ensureAiState, computeSeason2Preview } from './aiRdEngine.js?v=20261218a';
-import { parseSave } from './saveValidation.js';
+import { ensureAiState, computeSeason2Preview } from './aiRdEngine.js?v=grid1';
+import { parseSave } from './saveValidation.js?v=grid1';
 
 const KEY = 'monoposto-companion-save-v1';
 let unreadableSave = null;
@@ -35,7 +36,7 @@ export function ensureDriverAndSyncState(s) {
   // Ensure live roster inherits pedigree, titles, and tenureYears from canon DRIVERS
   if (Array.isArray(s.roster)) {
     for (const r of s.roster) {
-      const canon = DRIVERS.find(d => d.id === r.id) || RESERVE_DRIVERS.find(d => d.id === r.id);
+      const canon = DRIVER_POOL.find(d => d.id === r.id);
       if (canon) {
         if (!r.pedigree) r.pedigree = canon.pedigree || 'established';
         if (typeof r.titles !== 'number') r.titles = canon.titles || 0;
@@ -61,7 +62,7 @@ export function ensureDriverAndSyncState(s) {
 
   if (!s.monopostoSynced || typeof s.monopostoSynced !== 'object') {
     s.monopostoSynced = { teams: {}, drivers: {} };
-    for (const t of TEAMS) {
+    for (const t of teamsFor(s)) {
       s.monopostoSynced.teams[t.id] = teamMonopostoPower(t.id, s);
     }
     for (const d of activeDrivers(s)) {
@@ -71,7 +72,7 @@ export function ensureDriverAndSyncState(s) {
   } else {
     if (!s.monopostoSynced.teams) s.monopostoSynced.teams = {};
     if (!s.monopostoSynced.drivers) s.monopostoSynced.drivers = {};
-    for (const t of TEAMS) {
+    for (const t of teamsFor(s)) {
       if (typeof s.monopostoSynced.teams[t.id] !== 'number') {
         s.monopostoSynced.teams[t.id] = t.carPower;
       }
@@ -161,6 +162,8 @@ export function hasSave() { return !!state; }
 
 export function newSave({
   teamId,
+  grid = TEAMS.map(t => t.id),
+  roster = DRIVERS,
   ownerBg,
   activeSponsors,
   puId,
@@ -168,6 +171,7 @@ export function newSave({
   carDevBaseline = 'none',
   cashBaseline = 'none'
 }) {
+  checkGrid(grid, roster, teamId);
   const team = teamById(teamId);
   const tier = ENTRY_TIERS[tierOf(team)];
   const resolvedPuId = team.works ? team.pu : (puId || team.pu);
@@ -188,7 +192,7 @@ export function newSave({
   }
 
   const seasonStartPower = {};
-  for (const t of TEAMS) seasonStartPower[t.id] = t.carPower;
+  for (const t of teamsFor({ grid })) seasonStartPower[t.id] = t.carPower;
 
   state = {
     version: 1,
@@ -222,7 +226,8 @@ export function newSave({
     teamDp: {},                           // teamId -> accumulated DP (AI teams)
     regFocus: 'current',                  // 'current' | 'balanced' | 'next' (R16-R22 regulation split)
     nextSeasonDpBank: 0,                  // banked next-season spec protection DP
-    roster: DRIVERS.map(d => ({ ...d })), // live 24-driver roster (supports contract window signings)
+    grid: [...grid],
+    roster: roster.map(d => ({ ...d })), // live 24-driver roster (supports contract window signings)
     contractMoves: [],                    // log of contract window transfers/signings
     lastPriorityDriverId: null,           // tracks #1 priority driver for revert notice when cars equalize
     equalizedRevertDriverId: null,        // set when cars equalize after a priority split
@@ -235,7 +240,7 @@ export function newSave({
 
   // Sync initial starting baseline to monopostoSynced
   state.monopostoSynced = { teams: {}, drivers: {} };
-  for (const t of TEAMS) {
+  for (const t of teamsFor(state)) {
     state.monopostoSynced.teams[t.id] = t.carPower;
   }
   for (const d of activeDrivers(state)) {
@@ -423,7 +428,7 @@ export function getMonopostoDiffs(s = state) {
   ensureDriverAndSyncState(s);
   const diffs = [];
 
-  for (const t of TEAMS) {
+  for (const t of teamsFor(s)) {
     const livePwr = teamMonopostoPower(t.id, s);
     const syncedPwr = s.monopostoSynced.teams[t.id] ?? t.carPower;
     if (livePwr !== syncedPwr) {
@@ -480,7 +485,7 @@ export function confirmMonopostoSync(s = state, keyOrAll = 'all') {
   if (!s) return;
   ensureDriverAndSyncState(s);
   if (keyOrAll === 'all') {
-    for (const t of TEAMS) {
+    for (const t of teamsFor(s)) {
       s.monopostoSynced.teams[t.id] = teamMonopostoPower(t.id, s);
     }
     for (const d of activeDrivers(s)) {

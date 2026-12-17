@@ -10,9 +10,9 @@ import {
   maxManufactureSlots,
   hasDualBuild
 } from '../data/facilitiesCatalog.js?v=20261218a';
-import { getState, playerTeam } from '../engine/store.js?v=20261218a';
-import { queueFacility, prettyDate } from '../engine/timeEngine.js?v=20261218a';
-import { topbarHTML, fmt$ } from './shared.js?v=20261218a';
+import { getState, playerTeam } from '../engine/store.js?v=grid1';
+import { queueFacility, prettyDate } from '../engine/timeEngine.js?v=grid1';
+import { topbarHTML, fmt$ } from './shared.js?v=grid1';
 
 let activeBranch = 'all';
 let msg = '', msgErr = false;

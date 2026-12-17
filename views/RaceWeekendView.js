@@ -6,24 +6,24 @@
 //          Fan Rating progression, R7/R14 ATR resets, and Season 2 transition at Round 22).
 import { CALENDAR, nextUnloggedRace } from '../data/calendar2026.js?v=20261022m';
 import { TRACK_MAPS } from '../data/trackMaps.js?v=20261022m';
-import { activeDrivers, driversOfTeam, teamById, driverById } from '../data/teamsAndDrivers.js?v=20261022m';
+import { activeDrivers, driversOfTeam, teamById, driverById } from '../data/teamsAndDrivers.js?v=grid1';
 import {
   getState,
   save,
   teamTruePower,
   driverLiveStats,
   startSeason2
-} from '../engine/store.js?v=20261218a';
+} from '../engine/store.js?v=grid1';
 import {
   logQualifying,
   logResult,
   pointsFor,
   driverStandings,
   constructorStandings
-} from '../engine/raceSimulator.js?v=20261218a';
-import { computeSeason2Preview } from '../engine/aiRdEngine.js?v=20261218a';
-import { prettyDate, daysBetween } from '../engine/timeEngine.js?v=20261218a';
-import { topbarHTML, refreshHUD, fmt$ } from './shared.js?v=20261218a';
+} from '../engine/raceSimulator.js?v=grid1';
+import { computeSeason2Preview } from '../engine/aiRdEngine.js?v=grid1';
+import { prettyDate, daysBetween } from '../engine/timeEngine.js?v=grid1';
+import { topbarHTML, refreshHUD, fmt$ } from './shared.js?v=grid1';
 
 function rangeLabel(race) {
   const sat = prettyDate(race.sat), sun = prettyDate(race.sun);

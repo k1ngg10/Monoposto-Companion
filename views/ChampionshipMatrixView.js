@@ -4,7 +4,7 @@
 // 2. 4 Functional View Modes: ALL 12 TEAMS, MONOPOSTO 1-10 SLIDERS, R&D DEVELOPMENT PROGRESS, BASELINE DEV GRAPH
 // 3. Interactive FIA ATR Wind Tunnel Reset & Round 16–22 Next-Season Regulation Focus Selector
 // 4. Interactive Contract Radar (click any driver or Reserve Pool member to open their Dossier & Contract Modal)
-import { TEAMS, RESERVE_DRIVERS, driversOfTeam, teamById, logoOf } from '../data/teamsAndDrivers.js?v=20261022m';
+import { teamsFor, availableReserves, driversOfTeam, teamById, logoOf } from '../data/teamsAndDrivers.js?v=grid1';
 import { CALENDAR, nextUnloggedRace } from '../data/calendar2026.js?v=20261022m';
 import {
   getState,
@@ -15,17 +15,17 @@ import {
   driverLiveStats,
   getMonopostoDiffs,
   confirmMonopostoSync
-} from '../engine/store.js?v=20261218a';
+} from '../engine/store.js?v=grid1';
 import {
   ensureAiState,
   isRegAdaptationUnlocked,
   regulationProtectionPct,
   REG_FOCUS_MODES
-} from '../engine/aiRdEngine.js?v=20261218a';
-import { constructorStandings } from '../engine/raceSimulator.js?v=20261218a';
-import { contractWindowReport } from '../engine/driverMarketEngine.js?v=20261218a';
-import { prettyDate, daysBetween } from '../engine/timeEngine.js?v=20261218a';
-import { openDriverDossierModal } from './shared.js?v=20261218a';
+} from '../engine/aiRdEngine.js?v=grid1';
+import { constructorStandings } from '../engine/raceSimulator.js?v=grid1';
+import { contractWindowReport } from '../engine/driverMarketEngine.js?v=grid1';
+import { prettyDate, daysBetween } from '../engine/timeEngine.js?v=grid1';
+import { openDriverDossierModal } from './shared.js?v=grid1';
 
 let matrixViewMode = 'all'; // 'all' | 'sliders' | 'rdspy'
 
@@ -119,7 +119,7 @@ export function render(root) {
 
   // Matrix order: live true Car Power, then combined live driver speed
   const speedSum = t => driversOfTeam(t.id, s).reduce((a, d) => a + driverLiveStats(d.id, s).speed, 0);
-  const ordered = [...TEAMS].sort((a, b) => teamTruePower(b.id, s) - teamTruePower(a.id, s) || speedSum(b) - speedSum(a));
+  const ordered = [...teamsFor(s)].sort((a, b) => teamTruePower(b.id, s) - teamTruePower(a.id, s) || speedSum(b) - speedSum(a));
 
   const progressOf = t => {
     const frac = teamTruePower(t.id, s);
@@ -448,7 +448,7 @@ export function render(root) {
             <div>
               <div class="mx-radar-h info">● FIA F2 RESERVE POOL</div>
               <div class="mx-radar-sub">RULE 3 — Click any reserve driver below to view dossier or sign to your team</div>
-              ${RESERVE_DRIVERS.map(r => `
+              ${availableReserves(s).map(r => `
                 <div class="mx-radar-row mx-clickable-drv" data-inspect-drv="${r.id}" title="Click to inspect ${r.name}">
                   <span class="mx-num sm" style="background:#38b6ff">${r.no}</span>
                   <span class="mx-radar-name"><span class="fn">${r.first}</span> <span class="ln">${r.last}</span><small>SPD ${r.speed} · RSK ${r.risk} · ${r.bio}</small></span>

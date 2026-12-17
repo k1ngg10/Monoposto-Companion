@@ -1,9 +1,9 @@
 // DEV GRAPH — Authentic F1 "VEHICLE PERFORMANCE COMPARISON" chart.
 // Displays the vertical white baseline marker at Car Power 4.00 (or Season-2 Minimum Baseline),
 // each team's Season-Start Baseline segment, and their In-Season R&D Gain segment.
-import { TEAMS, driversOfTeam } from '../data/teamsAndDrivers.js?v=20261022m';
-import { getState, truePower, teamTruePower, teamSeasonStartPower, driverLiveStats } from '../engine/store.js?v=20261218a';
-import { topbarHTML } from './shared.js?v=20261218a';
+import { teamsFor, driversOfTeam } from '../data/teamsAndDrivers.js?v=grid1';
+import { getState, truePower, teamTruePower, teamSeasonStartPower, driverLiveStats } from '../engine/store.js?v=grid1';
+import { topbarHTML } from './shared.js?v=grid1';
 
 export const BASELINE_PCT = 38;
 
@@ -17,10 +17,10 @@ export function powerToBarPct(powerVal, minBase = 4.0) {
 
 export function vehiclePerformanceComparisonHTML(s = getState(), projectedDpGain = 0) {
   const season = s?.season || 1;
-  const minGridBase = Math.min(...TEAMS.map(t => teamSeasonStartPower(t.id, s)), 4.0);
+  const minGridBase = Math.min(...teamsFor(s).map(t => teamSeasonStartPower(t.id, s)), 4.0);
   const speedSum = t => driversOfTeam(t.id, s).reduce((a, d) => a + driverLiveStats(d.id, s).speed, 0);
 
-  const rows = TEAMS.map(t => {
+  const rows = teamsFor(s).map(t => {
     const startVal = teamSeasonStartPower(t.id, s);
     const liveVal = teamTruePower(t.id, s);
     return {

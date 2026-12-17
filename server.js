@@ -6,10 +6,10 @@ import { extname } from 'node:path';
 
 const types = {
   '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp',
+  '.svg': 'image/svg+xml', '.avif': 'image/avif', '.png': 'image/png', '.webp': 'image/webp',
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.woff2': 'font/woff2', '.ttf': 'font/ttf'
 };
-const publicFile = /^(?:index\.html|main\.js|(?:views|engine|data)\/[\w-]+\.js|css\/[\w-]+\.css|assets\/(?:[\w-]+\/)*[\w-]+\.(?:svg|png|webp|jpe?g|woff2|ttf))$/;
+const publicFile = /^(?:index\.html|main\.js|(?:views|engine|data)\/[\w-]+\.js|css\/[\w-]+\.css|assets\/(?:[\w-]+\/)*[\w-]+\.(?:svg|png|avif|webp|jpe?g|woff2|ttf))$/;
 
 createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');

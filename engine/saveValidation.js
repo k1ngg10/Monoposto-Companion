@@ -1,10 +1,10 @@
 // Version 1 saves can come from disk or the browser. Validate both before
 // migration, which looks up IDs and calculates derived fields.
-import { DRIVERS, RESERVE_DRIVERS, TEAMS, teamById } from '../data/teamsAndDrivers.js?v=20261022m';
+import { driverIdAllowed, checkGrid } from './grid.js';
+import { DRIVERS, TEAMS, teamById } from '../data/teamsAndDrivers.js?v=grid1';
 import { CALENDAR } from '../data/calendar2026.js?v=20261022m';
 import { partById } from '../data/partsCatalog.js?v=20261022m';
 
-const drivers = new Set([...DRIVERS, ...RESERVE_DRIVERS].map(d => d.id));
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const validDate = value => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value)
   && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
@@ -21,7 +21,7 @@ function checkFields(value, path = []) {
   if (typeof value === 'number') check(Number.isFinite(value));
   if (typeof value === 'string') {
     const [section, round, key, id] = path;
-    const note = path.length === 4 && roundIds.has(round) && drivers.has(id)
+    const note = path.length === 4 && roundIds.has(round) && driverIdAllowed(id)
       && ((section === 'results' && key === 'gaps') ||
           (['qualifying', 'quali'].includes(section) && key === 'times'));
     check(note || !/[<"]/.test(value));
@@ -60,12 +60,14 @@ export function parseSave(text) {
       if (key in ai) check(Number.isFinite(ai[key]));
     }
   }
+  if ('grid' in s) checkGrid(s.grid, s.roster, s.teamId);
+  else check(TEAMS.some(t => t.id === s.teamId));
   if (s.roster != null) {
     check(Array.isArray(s.roster) && s.roster.length === DRIVERS.length);
-    check(s.roster.every(d => record(d) && drivers.has(d.id) && typeof d.name === 'string'
+    check(s.roster.every(d => record(d) && driverIdAllowed(d.id) && typeof d.name === 'string'
       && typeof d.last === 'string' && Number.isFinite(d.speed) && Number.isFinite(d.risk)));
     check(new Set(s.roster.map(d => d.id)).size === DRIVERS.length);
-    check(TEAMS.every(t => s.roster.filter(d => d.team === t.id).length === 2));
+    if (!s.grid) check(TEAMS.every(t => s.roster.filter(d => d.team === t.id).length === 2));
   }
   for (const task of s.tasks) {
     check(record(task) && validDate(task.due));
@@ -86,7 +88,7 @@ export function parseSave(text) {
   delete s.quali;
   for (const [round, q] of Object.entries(s.qualifying)) {
     check(roundIds.has(round) && record(q));
-    if (q.order != null) check(Array.isArray(q.order) && q.order.every(id => drivers.has(id)));
+    if (q.order != null) check(Array.isArray(q.order) && q.order.every(id => driverIdAllowed(id)));
   }
   s.ledger ??= [];
   s.dpTotal ??= 0;

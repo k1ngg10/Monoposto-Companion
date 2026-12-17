@@ -1,6 +1,6 @@
 // AI R&D ENGINE — Background 11-Team R&D Simulation, FIA ATR Wind Tunnel Resets (R7 & R14),
 // Round 16–22 Next-Season Technical Directive Spec Allocation, and Season 2 Rollover.
-import { TEAMS, teamById } from '../data/teamsAndDrivers.js?v=20261022m';
+import { teamsFor, teamById } from '../data/teamsAndDrivers.js?v=grid1';
 import { engineeringPhase } from '../data/facilitiesCatalog.js?v=20261218a';
 
 // Deterministic per-team weekly DP rates and upgrade queues by Constructor Tier
@@ -23,6 +23,12 @@ export const AI_TEAM_PROFILES = {
   haas:     { tier: 3, basePhase: 1, weeklyDp: 2.75, s1Ceiling: 5.18, defaultFocus: 'balanced', queue: ['Plank Construction', 'Nose Structure', 'Air Filter', 'Rear Wing Spec 1', 'Sidepods Spec 1'] },
   bmw:      { tier: 3, basePhase: 1, weeklyDp: 3.05, s1Ceiling: 5.25, defaultFocus: 'next',     queue: ['Front Wing Spec 1', 'Spark Plugs', 'Control Electronics', 'Underfloor Spec 1', 'Engine Cover'] }
 };
+
+// New entrants share a development curve with an existing team in their tier.
+import { EXTRA_TEAMS } from '../data/constructors.js';
+for (const t of EXTRA_TEAMS) {
+  AI_TEAM_PROFILES[t.id] = AI_TEAM_PROFILES[t.aiTier === 2 ? 'williams' : 'haas'];
+}
 
 // Official FIA ATR Wind Tunnel & CFD Multiplier scale by Constructors' Championship rank (P1 -> P12)
 export const ATR_SCALE_BY_POS = [
@@ -77,7 +83,7 @@ export function ensureAiState(state) {
   if (!state.teamDp || typeof state.teamDp !== 'object') state.teamDp = {};
   if (!state.seasonStartPower || typeof state.seasonStartPower !== 'object') {
     state.seasonStartPower = {};
-    for (const t of TEAMS) state.seasonStartPower[t.id] = t.carPower;
+    for (const t of teamsFor(state)) state.seasonStartPower[t.id] = t.carPower;
   }
   if (!state.regFocus) state.regFocus = 'current';
   if (typeof state.nextSeasonDpBank !== 'number') state.nextSeasonDpBank = 0;
@@ -87,7 +93,7 @@ export function ensureAiState(state) {
     state.aiTeams = {};
   }
 
-  for (const t of TEAMS) {
+  for (const t of teamsFor(state)) {
     const prof = AI_TEAM_PROFILES[t.id] || { tier: 2, basePhase: 2, weeklyDp: 3.5, s1Ceiling: t.carPower + 1.4, defaultFocus: 'balanced', queue: ['Aero Package'] };
     if (typeof state.teamDp[t.id] !== 'number') state.teamDp[t.id] = 0;
     if (!state.aiTeams[t.id]) {
@@ -137,7 +143,7 @@ export function tickAiTeamsRd(state) {
   const regOpen = isRegAdaptationUnlocked(state);
   const season = state.season || 1;
 
-  for (const t of TEAMS) {
+  for (const t of teamsFor(state)) {
     const ai = state.aiTeams[t.id];
     const prof = AI_TEAM_PROFILES[t.id];
     if (!ai || !prof) continue;
@@ -230,7 +236,7 @@ export function recalculateAtrMultipliers(state, round, orderedConstructors) {
 export function computeSeason2Preview(state) {
   ensureAiState(state);
   const DIRECTIVE_BASE_DROP = 1.20; // -1.20 Car Power from banned aero/underbody elements entering 2027
-  const rows = TEAMS.map(t => {
+  const rows = teamsFor(state).map(t => {
     const startPower = state.seasonStartPower?.[t.id] ?? t.carPower;
     const dp = t.id === state.teamId ? (state.dpTotal || 0) : (state.teamDp[t.id] || 0);
     const endingPower = +(startPower + dp / 100).toFixed(2);

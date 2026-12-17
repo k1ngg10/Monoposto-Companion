@@ -3,7 +3,9 @@
 // Step 2: Power Unit lock-in card (deducts Works In-House Cap Allocation or Customer Engine Contract from Day 1 Signing Cash).
 // Step 3: Owner Background, 4 Sponsor cards (with inverse Upfront Base vs Weekly Cashflow trade-offs & high-contrast logo wells),
 //         and the 3 F1 My Team Starting Baseline Toggles (Facilities, Car Development, Cash Reserves).
-import { TEAMS, teamById, tierOf, ENTRY_TIERS, driversOfTeam, logoOf } from '../data/teamsAndDrivers.js?v=20261022m';
+import { defaultGrid } from '../engine/grid.js';
+import { gridStrip, openGridEditor } from './GridEditor.js';
+import { teamsFor, teamById, tierOf, ENTRY_TIERS, driversOfTeam, logoOf } from '../data/teamsAndDrivers.js?v=grid1';
 import {
   PU_SUPPLIERS,
   puById,
@@ -12,25 +14,24 @@ import {
   sponsorsOfTeam,
   sponsorBreakdown,
   computeSponsorEconomy
-} from '../data/sponsorsAndEngines.js?v=20261022m';
+} from '../data/sponsorsAndEngines.js?v=grid1';
 import { STARTER_DEV_PRESETS } from '../data/partsCatalog.js?v=20261022m';
 import {
   newSave,
   FACILITY_BASELINE_PRESETS,
   CASH_RESERVE_PRESETS
-} from '../engine/store.js?v=20261218a';
-import { applyTheme } from '../engine/themeEngine.js?v=20261218a';
-import { fmt$ } from './shared.js?v=20261218a';
+} from '../engine/store.js?v=grid1';
+import { applyTheme } from '../engine/themeEngine.js?v=grid1';
+import { fmt$ } from './shared.js?v=grid1';
 
-const speedSum = t => driversOfTeam(t.id).reduce((a, d) => a + d.speed, 0);
-const ORDER = [...TEAMS].sort((a, b) => b.carPower - a.carPower || speedSum(b) - speedSum(a));
+let draft, order;
 const CUSTOMER_PUS = PU_SUPPLIERS.filter(p => p.id !== 'porsche');
 const PU_WELLS = {
   mercedes: 'linear-gradient(160deg,#e4e6eb,#aeb3bc)',
   porsche: '#ffffff',
   ferrari: 'linear-gradient(160deg,#33100f,#150707)',
   redbullford: 'linear-gradient(160deg,#1c2547,#0b0f22)',
-  audi: 'linear-gradient(160deg,#2b2b30,#131316)',
+  audi: '#fff',
   honda: '#000000'
 };
 
@@ -72,7 +73,7 @@ function logoWell(team) {
 
 function teamCardHTML(team) {
   const tier = ENTRY_TIERS[tierOf(team)];
-  const [d1, d2] = driversOfTeam(team.id);
+  const [d1, d2] = driversOfTeam(team.id, draft);
   const drv = d => `<div class="wz-drv"><span class="mx-num" style="background:${team.color}">${d.no}</span>
     <span class="wz-drvname"><span class="fn">${d.first}</span> <span class="ln">${d.last}</span></span>
     <span class="wz-drvstats">SPD <b>${d.speed}</b> · RSK <b>${d.risk}</b></span></div>`;
@@ -96,7 +97,7 @@ function puCardHTML(team, pu, isLockedIn) {
   const statusBadge = isLockedIn
     ? `<div class="wz-pubadge locked">✓ LOCKED IN · −${fmt$(cost)} ${works ? '(WORKS CAP ALLOCATION)' : 'FROM BANK'}</div>`
     : `<div class="wz-pubadge">${works ? 'CLICK TO CONFIRM IN-HOUSE PU ALLOCATION' : 'CLICK CARD OR BUTTON BELOW TO SELECT'}</div>`;
-  return `<div class="wz-well" style="background:${PU_WELLS[pu.id] || `linear-gradient(160deg,#2b2b30,#131316)`}">
+  return `<div class="wz-well" style="background:${pu.wellBg || PU_WELLS[pu.id] || `linear-gradient(160deg,#2b2b30,#131316)`}">
       ${pu.logo ? `<img class="wz-logo pu${pu.id === 'honda' ? ' blend' : ''}" src="${pu.logo}" alt="${pu.name} logo">` : `<span class="wz-wellword">${pu.name.toUpperCase()}</span>`}</div>
     <div class="wz-cbody">
       <div class="wz-sname">${pu.name.toUpperCase()}</div>
@@ -123,7 +124,7 @@ function sliderHTML(kind, idx, count) {
 function syncConfirmBtn() {
   const btn = rootEl.querySelector('#wz-confirm-team');
   if (!btn) return;
-  const pending = ORDER[W.teamIdx];
+  const pending = order[W.teamIdx];
   const isLocked = W.team && W.team === pending.id;
   btn.classList.toggle('is-locked', !!isLocked);
   btn.textContent = isLocked
@@ -188,12 +189,16 @@ function fillSlider(kind) {
   const card = rootEl.querySelector(`#wz-${kind}-card`);
   if (!card) return;
   if (kind === 'team') {
-    card.innerHTML = teamCardHTML(ORDER[W.teamIdx]);
-    card.classList.toggle('on', W.team === ORDER[W.teamIdx].id);
+    rootEl.querySelectorAll('[data-grid-slot]').forEach(button =>
+      button.setAttribute('aria-pressed', String(+button.dataset.gridSlot === W.teamIdx)));
+    card.innerHTML = teamCardHTML(order[W.teamIdx]);
+    card.classList.toggle('on', W.team === order[W.teamIdx].id);
     syncConfirmBtn();
   } else {
     const team = teamById(W.team);
     const curPu = pendingPu();
+    const list = rootEl.querySelector('#supplier-list');
+    if (list) list.value = String(W.puIdx);
     card.innerHTML = puCardHTML(team, curPu, W.pu === curPu.id);
     syncPuConfirmBtn();
   }
@@ -209,7 +214,7 @@ function animateBars(scope) {
 }
 function flip(kind, dir) {
   if (kind === 'team') {
-    W.teamIdx = (W.teamIdx + dir + ORDER.length) % ORDER.length;
+    W.teamIdx = (W.teamIdx + dir + order.length) % order.length;
   } else {
     const team = teamById(W.team);
     if (!team || team.works) return;
@@ -221,7 +226,9 @@ function flip(kind, dir) {
 export function render(root, afterCreate = () => { location.hash = '#/matrix'; }) {
   onCreated = afterCreate;
   rootEl = root;
-  W.teamIdx = Math.max(0, ORDER.findIndex(t => t.id === 'porsche'));
+  draft = defaultGrid();
+  order = teamsFor(draft);
+  W.teamIdx = 0;
   W.puIdx = 0;
   W.team = null;
   W.pu = null;
@@ -236,7 +243,7 @@ export function render(root, afterCreate = () => { location.hash = '#/matrix'; }
 function draw() {
   const root = rootEl;
   const team = W.team ? teamById(W.team) : null;
-  const pending = ORDER[W.teamIdx];
+  const pending = order[W.teamIdx];
   const tier = team ? ENTRY_TIERS[tierOf(team)] : null;
   const pu = chosenPu();
   const board = team ? sponsorsOfTeam(team.id) : [];
@@ -259,7 +266,10 @@ function draw() {
       <div class="wz-bankbar" id="wz-pu-bank"></div>
       <button class="btn primary wz-confirm" id="wz-confirm-pu"></button>`;
   } else if (team) {
-    engineInner = `${sliderHTML('pu', W.puIdx, CUSTOMER_PUS.length)}
+    engineInner = `<label class="ge-supplier">Browse ${CUSTOMER_PUS.length} engine suppliers
+      <select id="supplier-list">${CUSTOMER_PUS.map((p, i) =>
+        `<option value="${i}">${p.name} · ${fmt$(p.cost)}</option>`).join('')}</select>
+      </label>${sliderHTML('pu', W.puIdx, CUSTOMER_PUS.length)}
       <p class="wz-hint">Swipe with arrows or dots, then click the engine card or button below to lock in your power unit.</p>
       <div class="wz-bankbar" id="wz-pu-bank"></div>
       <button class="btn primary wz-confirm" id="wz-confirm-pu"></button>`;
@@ -270,13 +280,13 @@ function draw() {
     <h1 class="wz-title">BUILD YOUR 2026 SEASON</h1>
     <p class="wz-sub">Pick your team, lock in your engine, and configure your F1 My Team starting baselines.</p>
     <button type="button" class="btn small" id="wz-restore">Import championship backup</button>
-    <div class="foot" style="margin:0 0 8px">Testing? <a href="#" id="wz-demo">Create the S1 Porsche save instantly →</a></div>
+    ${gridStrip(draft, W.teamIdx)}
 
     <section class="wz-section" id="wz-sec-team">
       <div class="wz-secnum">STEP 1</div>
       <h2 class="wz-sec">CHOOSE YOUR TEAM</h2>
-      <p class="wz-secsub">Flip through all 12 teams — car power, both drivers, starting RP. Picked once, for the whole championship; there is no switching later.</p>
-      ${sliderHTML('team', W.teamIdx, ORDER.length)}
+      <p class="wz-secsub">Select a badge above or use the arrows. Your team is fixed once the championship starts.</p>
+      ${sliderHTML('team', W.teamIdx, order.length)}
       <p class="wz-hint">Arrows, dots, or click the stage and use ← →</p>
       <button class="btn primary wz-confirm" id="wz-confirm-team">${team && team.id === pending.id ? `✓ YOUR TEAM — ${team.name.toUpperCase()}` : `RACE WITH ${pending.name.toUpperCase()} →`}</button>
     </section>
@@ -284,7 +294,7 @@ function draw() {
     <section class="wz-section" id="wz-sec-engine">
       <div class="wz-secnum">STEP 2</div>
       <h2 class="wz-sec">POWER UNIT</h2>
-      <p class="wz-secsub">${team ? (team.works ? `${team.name} is a works manufacturer — your In-House PU R&D & Dyno Allocation is deducted from your Day 1 Cost Cap budget.` : 'Customer team — browse the 5 suppliers and click to buy & lock in your engine. The contract cost is deducted from your Day 1 bank balance.') : 'Locked until you choose your team.'}</p>
+      <p class="wz-secsub">${team ? (team.works ? `${team.name} is a works manufacturer — your In-House PU R&D & Dyno Allocation is deducted from your Day 1 Cost Cap budget.` : 'Customer team — browse the available suppliers and click to buy & lock in your engine. The contract cost is deducted from your Day 1 bank balance.') : 'Locked until you choose your team.'}</p>
       <div class="wz-lockwrap ${team ? '' : 'locked'}">
         ${engineInner}
         ${team ? '' : '<div class="wz-lockchip">SELECT YOUR TEAM FIRST</div>'}
@@ -374,6 +384,25 @@ function draw() {
     </section>
   </div>`;
 
+  root.querySelectorAll('[data-grid-slot]').forEach(button => {
+    button.onclick = () => {
+      W.teamIdx = +button.dataset.gridSlot;
+      fillSlider('team');
+      root.querySelector('#wz-team-stage').scrollIntoView({ block: 'nearest' });
+    };
+  });
+  root.querySelector('#edit-grid').onclick = () => openGridEditor(draft, W.teamIdx, (updated, slot) => {
+    draft = updated;
+    order = teamsFor(draft);
+    W.teamIdx = slot;
+    if (W.team && !draft.grid.includes(W.team)) {
+      W.team = W.pu = null;
+      W.sponsors = [];
+    }
+    draw();
+    root.querySelector('#wz-confirm-team').focus({ preventScroll: true });
+  });
+
   // Sliders ---------------------------------------------------------------
   fillSlider('team');
   if (team) fillSlider('pu');
@@ -392,11 +421,17 @@ function draw() {
     };
   };
   bindSlider('team');
-  if (team && !team.works) bindSlider('pu');
+  if (team && !team.works) {
+    bindSlider('pu');
+    root.querySelector('#supplier-list').onchange = event => {
+      W.puIdx = Number(event.target.value);
+      fillSlider('pu');
+    };
+  }
 
   const confirmBtn = root.querySelector('#wz-confirm-team');
   if (confirmBtn) confirmBtn.onclick = () => {
-    const picked = ORDER[W.teamIdx];
+    const picked = order[W.teamIdx];
     const changed = W.team !== picked.id;
     W.team = picked.id;
     if (changed) {
@@ -441,6 +476,7 @@ function draw() {
   if (start) start.onclick = () => {
     if (!ready) return;
     const s = newSave({
+      ...draft,
       teamId: W.team,
       ownerBg: W.bg,
       activeSponsors: W.sponsors,
@@ -453,19 +489,4 @@ function draw() {
     onCreated();
   };
   root.querySelector('#wz-restore').onclick = () => document.getElementById('set-import').click();
-  const demo = root.querySelector('#wz-demo');
-  if (demo) demo.onclick = e => {
-    e.preventDefault();
-    const s = newSave({
-      teamId: 'porsche',
-      ownerBg: 'head-engineer',
-      activeSponsors: ['applemusic', 'tagheuer'],
-      puId: 'porsche',
-      facilityBaseline: 'basic',
-      carDevBaseline: 'none',
-      cashBaseline: 'none'
-    });
-    applyTheme(s.teamId);
-    onCreated();
-  };
 }

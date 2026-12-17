@@ -14,6 +14,7 @@
 // within a tight, fair band across all 12 teams, and Works teams pay an In-House
 // Factory PU Cap Allocation on Day 1 so Works and Customer teams start on an equal footing.
 
+import { EXTRA_TEAMS, EXTRA_ENGINES } from './constructors.js';
 import { LOGO_DATA } from './logoData.js?v=20261022m';
 
 const WHITE_WELL = 'linear-gradient(135deg, #ffffff 0%, #f1f4f9 100%)';
@@ -477,6 +478,11 @@ export const TEAM_SPONSORS = {
   ]
 };
 
+// Fantasy contracts use the same four payout profiles as existing entrants.
+for (const [i, team] of EXTRA_TEAMS.entries()) {
+  const partner = ['porsche', 'bmw', 'byd', 'williams'][i % 4];
+  TEAM_SPONSORS[team.id] = TEAM_SPONSORS[partner].map(sp => ({ ...sp }));
+}
 // Back-compat: the Porsche board under its old name.
 export const SPONSORS = TEAM_SPONSORS.porsche;
 export const sponsorsOfTeam = teamId => TEAM_SPONSORS[teamId] || [];
@@ -574,7 +580,8 @@ export const PU_SUPPLIERS = [
   { id: 'redbullford', name: 'Red Bull Powertrains', performance: 90, durability: 87, cost: 3.4, worksCost: 3.3, logo: LOGO_DATA.puRedbull },
   { id: 'audi',        name: 'Audi',                 performance: 85, durability: 78, cost: 2.6, worksCost: 2.8, logo: 'assets/logos/team-audi.svg' },
   { id: 'honda',       name: 'Honda (Aston Martin)', performance: 84, durability: 76, cost: 2.1, worksCost: 2.4, logo: LOGO_DATA.honda },
-  { id: 'porsche',     name: 'Porsche (Works)',      performance: 82, durability: 74, cost: 3.0, worksCost: 3.0, logo: LOGO_DATA.porsche }
+  { id: 'porsche',     name: 'Porsche (Works)',      performance: 82, durability: 74, cost: 3.0, worksCost: 3.0, logo: LOGO_DATA.porsche },
+  ...EXTRA_ENGINES
 ];
 export const puById = id => PU_SUPPLIERS.find(p => p.id === id);
 

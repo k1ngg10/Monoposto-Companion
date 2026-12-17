@@ -1,7 +1,7 @@
 // R&D ENGINE — Step A: Research (RP + days + D20 check) → Step B: Manufacture ($ + days for Car #1, Car #2, or Both) → 50/50 Car DP + #1 Driver Priority Speed Bonus.
 import { partById, APPROACHES } from '../data/partsCatalog.js?v=20261022m';
 import { CALENDAR } from '../data/calendar2026.js?v=20261022m';
-import { driversOfTeam, teamById } from '../data/teamsAndDrivers.js?v=20261022m';
+import { driversOfTeam, teamById } from '../data/teamsAndDrivers.js?v=grid1';
 import {
   engineeringPhase,
   facilityEconomyStats,
@@ -10,8 +10,8 @@ import {
   maxResearchSlots,
   maxManufactureSlots
 } from '../data/facilitiesCatalog.js?v=20261218a';
-import { addDays } from './timeEngine.js?v=20261218a';
-import { log, driverPriorityStatus } from './store.js?v=20261218a';
+import { addDays } from './timeEngine.js?v=grid1';
+import { log, driverPriorityStatus } from './store.js?v=grid1';
 
 export function debutRound(isoDate) {
   const race = CALENDAR.find(r => r.sun >= isoDate);

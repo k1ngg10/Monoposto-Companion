@@ -1,9 +1,9 @@
 // DRIVER MARKET ENGINE — the 3-tier prestige algorithm (SPEC §6, Pillar 5) + Interactive Contract Negotiations.
 // Evaluates veteran retirement triggers, the 35% teammate hot-seat rule, Teammate Qualifying & Race H2H,
 // and Fan Rating / Car Power prestige gates for signing drivers in R12 (Spa) and R22 (Abu Dhabi).
-import { TEAMS, RESERVE_DRIVERS, activeDrivers, teamById, driversOfTeam, driverById } from '../data/teamsAndDrivers.js?v=20261022m';
-import { driverStandings } from './raceSimulator.js?v=20261218a';
-import { ensureDriverAndSyncState, teamMonopostoPower, driverLiveStats, log, save } from './store.js?v=20261218a';
+import { teamsFor, availableReserves, activeDrivers, teamById, driversOfTeam, driverById } from '../data/teamsAndDrivers.js?v=grid1';
+import { driverStandings } from './raceSimulator.js?v=grid1';
+import { ensureDriverAndSyncState, teamMonopostoPower, driverLiveStats, log, save } from './store.js?v=grid1';
 
 export function isContractWindowOpen(state) {
   const loggedCount = Object.keys(state?.results || {}).length;
@@ -237,7 +237,7 @@ export function contractWindowReport(state) {
   if (loggedRounds >= 4) {
     const recentRounds = Object.keys(state.results || {}).map(Number).sort((a, b) => a - b).slice(-4);
 
-    for (const t of TEAMS) {
+    for (const t of teamsFor(state)) {
       const [a, b] = driversOfTeam(t.id, state);
       if (!a || !b) continue;
       const pa = state.points?.[a.id] || 0;
@@ -301,5 +301,5 @@ export function contractWindowReport(state) {
     return false;
   }).map(d => d.id);
 
-  return { report, topSeatEligible: eligible, reservePool: RESERVE_DRIVERS };
+  return { report, topSeatEligible: eligible, reservePool: availableReserves(state) };
 }

@@ -1,10 +1,10 @@
 // SPONSORS & STAFF — the money pillar and the people pillar (SPEC §6).
 // Only the 2 active sponsors show objective cards; the other two pay 35% passive board retainer.
-import { sponsorsOfTeam, puById, puContractCost, sponsorBreakdown, computeSponsorEconomy } from '../data/sponsorsAndEngines.js?v=20261022m';
-import { teamById } from '../data/teamsAndDrivers.js?v=20261022m';
+import { sponsorsOfTeam, puById, puContractCost, sponsorBreakdown, computeSponsorEconomy } from '../data/sponsorsAndEngines.js?v=grid1';
+import { teamById } from '../data/teamsAndDrivers.js?v=grid1';
 import { STAFF } from '../data/facilitiesCatalog.js?v=20261218a';
-import { getState, save, log } from '../engine/store.js?v=20261218a';
-import { topbarHTML, fmt$ } from './shared.js?v=20261218a';
+import { getState, save, log } from '../engine/store.js?v=grid1';
+import { topbarHTML, fmt$ } from './shared.js?v=grid1';
 
 let msg = '', msgErr = false;
 

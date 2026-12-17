@@ -2,11 +2,11 @@
 // FIA Prize Purse & Telemetry RP, Fan Rating Progression, R7/R14 ATR Resets, and
 // Deterministic 24-Driver Speed & Risk Evolution.
 import { CALENDAR } from '../data/calendar2026.js?v=20261022m';
-import { TEAMS, activeDrivers, driversOfTeam, teamById, driverById } from '../data/teamsAndDrivers.js?v=20261022m';
-import { computeSponsorEconomy } from '../data/sponsorsAndEngines.js?v=20261022m';
+import { teamsFor, activeDrivers, driversOfTeam, teamById, driverById } from '../data/teamsAndDrivers.js?v=grid1';
+import { computeSponsorEconomy } from '../data/sponsorsAndEngines.js?v=grid1';
 import { facilityEconomyStats, hasFacilityNode } from '../data/facilitiesCatalog.js?v=20261218a';
-import { recalculateAtrMultipliers } from './aiRdEngine.js?v=20261218a';
-import { log, ensureDriverAndSyncState, teamMonopostoPower } from './store.js?v=20261218a';
+import { recalculateAtrMultipliers } from './aiRdEngine.js?v=grid1';
+import { log, ensureDriverAndSyncState, teamMonopostoPower } from './store.js?v=grid1';
 
 export const POINTS_TABLE = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 export const pointsFor = (pos, isFastestLap = false) => {
@@ -425,7 +425,7 @@ export function driverStandings(state) {
 
 export function constructorStandings(state) {
   const totals = {}, counts = {};
-  for (const t of TEAMS) {
+  for (const t of teamsFor(state)) {
     totals[t.id] = 0;
     counts[t.id] = new Array(24).fill(0);
   }

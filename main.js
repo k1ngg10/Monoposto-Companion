@@ -1,17 +1,25 @@
 // Entry point + hash router. No save → championship creation; save → Matrix.
-import { hasSave, getState, wipe, recoveryJSON, exportJSON, importJSON } from './engine/store.js?v=20261218a';
-import { applyTheme } from './engine/themeEngine.js?v=20261218a';
-import { openDeleteConfirmModal } from './views/shared.js?v=20261218a';
-import { render as StartWizard } from './views/StartWizardView.js?v=20261218a';
-import { render as ChampionshipMatrix } from './views/ChampionshipMatrixView.js?v=20261218a';
-import { render as HQ, stop as stopClock } from './views/HqDashboardView.js?v=20261218a';
-import { render as RaceWeekend } from './views/RaceWeekendView.js?v=20261218a';
-import { render as ResearchDev } from './views/ResearchDevView.js?v=20261218a';
-import { render as Facilities } from './views/FacilitiesView.js?v=20261218a';
-import { render as Standings } from './views/StandingsView.js?v=20261218a';
-import { render as DevGraph } from './views/DevGraphView.js?v=20261218a';
-import { render as SponsorsStaff } from './views/SponsorsStaffView.js?v=20261218a';
-import { render as DriverMarket } from './views/DriverMarketView.js?v=20261218a';
+import { hasSave, getState, wipe, recoveryJSON, exportJSON, importJSON } from './engine/store.js?v=grid1';
+import { applyTheme } from './engine/themeEngine.js?v=grid1';
+import { openDeleteConfirmModal } from './views/shared.js?v=grid1';
+import { render as StartWizard } from './views/StartWizardView.js?v=grid1';
+import { render as ChampionshipMatrix } from './views/ChampionshipMatrixView.js?v=grid1';
+import { render as HQ, stop as stopClock } from './views/HqDashboardView.js?v=grid1';
+import { render as RaceWeekend } from './views/RaceWeekendView.js?v=grid1';
+import { render as ResearchDev } from './views/ResearchDevView.js?v=grid1';
+import { render as Facilities } from './views/FacilitiesView.js?v=grid1';
+import { render as Standings } from './views/StandingsView.js?v=grid1';
+import { render as DevGraph } from './views/DevGraphView.js?v=grid1';
+import { render as SponsorsStaff } from './views/SponsorsStaffView.js?v=grid1';
+import { render as DriverMarket } from './views/DriverMarketView.js?v=grid1';
+
+// A blocked image host should not leave either team without a badge.
+document.addEventListener('error', event => {
+  const image = event.target;
+  if (image.tagName !== 'IMG') return;
+  if (image.src.startsWith('https://media.formula1.com/')) image.src = 'assets/logos/grid-rb.avif';
+  if (image.src === 'https://upload.wikimedia.org/wikipedia/commons/3/32/Alpine_logo.png') image.src = 'assets/logos/grid-alpine.png';
+}, true);
 
 const ROUTES = {
   start: StartWizard, matrix: ChampionshipMatrix, hq: HQ, race: RaceWeekend, rd: ResearchDev,

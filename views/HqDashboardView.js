@@ -10,11 +10,11 @@ import {
   wipe,
   driverPriorityStatus,
   unmanufacturedBlueprints
-} from '../engine/store.js?v=20261218a';
-import { advance, agenda, prettyDate, fromISO, queueFacility, canAdvanceCalendar } from '../engine/timeEngine.js?v=20261218a';
+} from '../engine/store.js?v=grid1';
+import { advance, agenda, prettyDate, fromISO, queueFacility, canAdvanceCalendar } from '../engine/timeEngine.js?v=grid1';
 import { nextRace, nextUnloggedRace, CALENDAR } from '../data/calendar2026.js?v=20261022m';
-import { teamById } from '../data/teamsAndDrivers.js?v=20261022m';
-import { puById, puContractCost, computeSponsorEconomy } from '../data/sponsorsAndEngines.js?v=20261022m';
+import { teamById } from '../data/teamsAndDrivers.js?v=grid1';
+import { puById, puContractCost, computeSponsorEconomy } from '../data/sponsorsAndEngines.js?v=grid1';
 import {
   FACILITY_BACKDROPS,
   FACILITY_BRANCHES,
@@ -28,8 +28,8 @@ import {
   startResearch,
   manufactureQuote,
   startManufacture
-} from '../engine/rdEngine.js?v=20261218a';
-import { topbarHTML, refreshHUD, floater, fmt$, openDeleteConfirmModal } from './shared.js?v=20261218a';
+} from '../engine/rdEngine.js?v=grid1';
+import { topbarHTML, refreshHUD, floater, fmt$, openDeleteConfirmModal } from './shared.js?v=grid1';
 
 let running = false;
 let rafId = null;

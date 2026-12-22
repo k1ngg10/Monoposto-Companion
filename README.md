@@ -1,58 +1,63 @@
 <p align="center">
   <a href="https://k1ngg10.github.io/Monoposto-Companion/">
-    <img src="docs/showcase/monoposto.jpg" width="100%" alt="Monoposto Companion — open the career manager">
+    <img src="docs/showcase/monoposto.jpg" width="100%" alt="Monoposto Companion — launch the simulator">
   </a>
 </p>
 
-<h1 align="center">Drive the car. Run&nbsp;the&nbsp;team.</h1>
+<h1 align="center">Championship simulator</h1>
 
 <p align="center">
-  <strong><a href="https://k1ngg10.github.io/Monoposto-Companion/">Launch app →</a></strong>
-   ·  <a href="docs/custom-grid.md">Grid guide</a>
-   ·  <a href="https://github.com/k1ngg10/Monoposto-Companion/issues">Feedback</a>
+  <strong><a href="https://k1ngg10.github.io/Monoposto-Companion/">Launch simulator →</a></strong>
+  · <a href="docs/custom-grid.md">Grid guide</a>
+  · <a href="https://github.com/k1ngg10/Monoposto-Companion/issues">Feedback</a>
 </p>
 
-**Monoposto Companion** turns five sliders per team into a 22-round career. Sign sponsors, develop your car and manage two drivers while eleven rival teams build upgrades of their own.
+**Monoposto Companion** simulates car development, driver form and team finances across a custom grid. Choose any constructor, race in Monoposto and log your results. All 11 rivals keep developing while you manage your team.
 
-Race in Monoposto, log your results here, then copy the highlighted **1–10** ratings back into the game by hand. Your season saves in your browser. No account needed.
+The simulator calculates **five settings per team** on Monoposto’s 1–10 scale. Copy one car power rating and each driver’s speed and risk into the game.
 
-## Can Ferrari catch Mercedes?
+![Custom grid editor with 27 constructors, 12 teams, 24 drivers and 22 rounds. The example grid mixes F1 teams with Lamborghini, BMW and Koenigsegg.](docs/showcase/grid-editor.jpg)
 
-Follow one fictional 2026 season from the team selection screen to the Sunday debrief at Suzuka.
+**Custom championships** · Choose 12 of 27 constructors. Replace any team, swap drivers between seats or create a driver with a name, race number, age, speed and risk rating.
 
-![Grid editor with a choice of 27 constructors for 12 teams and 24 drivers, including BMW, BYD, Lamborghini and Koenigsegg](docs/showcase/grid.jpg)
+Set your starting cash, facilities and car development independently. Customer teams can choose from **13 engine suppliers**. Works teams run their factory power units.
 
-**Pick your rivals.** Start with the original grid or all 11 F1 teams plus Porsche. Want Lamborghini in Porsche’s slot? Keep both drivers, swap seats or create your own rookie. For this season, we keep Porsche on the grid and take charge of Ferrari.
+![Constructor R&D comparison with active upgrades, weekly development rates and wind tunnel allowances ranging from 70% for first to 120% for twelfth.](docs/showcase/constructors.jpg)
 
-Before the opener, copy each team’s starting values from **World Standings & R&D Matrix → Monoposto 1–10 Sliders**. Set **car power** once per team, then set **speed** and **risk** for each driver.
+**Rival development** · The R&D matrix ranks cars by power and shows each rival’s active upgrade, factory level and weekly progress. After rounds **7 and 14**, the constructors’ standings reset wind tunnel allowances from **70% for first** to **120% for last**.
 
-![Ferrari R&D screen showing the four development departments and the full field, with Mercedes at 7.21 and Ferrari at 7.02](docs/showcase/development.jpg)
+**100 development points add one level of car power.** The simulator tracks hundredths and rounds down for Monoposto. A car at **6.95** needs just 5 more points to reach 7. A car at **6.05** needs 95. Both currently race at 6.
 
-**The front wing is ready for Japan.** Ferrari starts at **6.78** car power. We spend research points on a new front wing and pay the factory to build it for both cars. That brings us to **7.02**. Mercedes has reached **7.21**.
+![Four R&D departments covering 46 parts and 56 upgrades. Research options compare time, cost and failure risk. Manufacturing options show the cost of fitting one car or both.](docs/showcase/engineering.jpg)
 
-Both teams now run at **7** in Monoposto. The companion keeps the decimals, so Mercedes still has a head start in the race to **8**.
+**Research and manufacturing** · Develop 46 parts across aerodynamics, chassis, powertrain and durability. Compare the time, resource cost and failure risk of three research approaches before committing to a design.
 
-![Suzuka qualifying screen and Charles Leclerc’s post-race driver card showing three podiums, a 3–0 record against Hamilton and a temporary speed boost](docs/showcase/suzuka.jpg)
+Fit a part to one car first, or unlock dual production to equip both. Depending on how the part performs on track, the driver using it can gain or lose speed temporarily even if the team’s power slider stays the same.
 
-**Leclerc finishes second at Suzuka.** In **Race Control**, enter the qualifying order or skip straight to the Grand Prix. Log the race results, then select a driver in the matrix to see how they’re performing against their teammate.
+![Expected finishes by car power. Power 1–4 targets P17–24, 5 targets P9–16, 6 targets P3–8 and 7–10 targets P1–3. Gold arrows show changed Monoposto settings.](docs/showcase/ratings.jpg)
 
-Hamilton has finished behind Leclerc three races in a row, so his risk rises from **6 to 7**. The front wing boosts Leclerc’s speed from **8 to 9** for two more races.
+**Driver form** · The simulator compares each driver’s last three finishes with the range expected for their car. Three P6 finishes can earn a speed boost at car power **5**. At car power **6**, P6 falls within the expected range.
 
-![The slider sheet highlights Ferrari car power from 6 to 7, Leclerc speed from 8 to 9 and Hamilton risk from 6 to 7](docs/showcase/sliders.jpg)
+**Driver risk** responds separately. Losing to a teammate three races in a row can raise risk. Repeated DNFs or a comfortable championship lead can lower it.
 
-**Before the next race**, open **Monoposto 1–10 Sliders** again. Copy the gold numbers for every team into the game and confirm the changes in the companion. Ferrari has three adjustments this weekend. Red Bull’s Isack Hadjar has a new risk setting, too.
+## Team management
 
-## The rest of the season
-
-| When | What to watch |
+| System | What you control |
 | --- | --- |
-| Between races | Sponsor targets and weekly income shape your budget. Decide whether to build a part now or upgrade the factory for the next one. |
-| Rounds 7 and 14 | The constructors’ standings determine how much wind tunnel time each rival gets. Lower-ranked teams get more. |
-| Spa and Abu Dhabi | Contract windows open after rounds 12 and 22. Compare teammates, check which seats are at risk and negotiate your next signing. |
+| Sponsors and budget | Pick two active sponsors. Balance weekly income and performance bonuses against engine contracts, factory costs and production. |
+| Facilities | Choose from 30 upgrades across engineering, personnel and corporate operations. Expand research capacity, unlock parallel builds or increase income. |
+| Driver market | Track seats at risk, scout reserves and negotiate contracts after rounds 12 and 22. Car performance and fan rating affect who will sign. |
+| Season transition | Focus on the current car, split development evenly or prioritise next season. Preview how regulation changes affect every constructor’s starting power. |
 
-**Taking your career to another device?** Choose **Settings → Export save (JSON)** before switching browsers or clearing site data. Open **Import championship backup** on the start screen to pick up where you left off.
+## Using the simulator with Monoposto
 
-<p align="center"><strong><a href="https://k1ngg10.github.io/Monoposto-Companion/">Start your championship →</a></strong></p>
+1. **Set up the grid.** Create a championship and copy the initial values from **World Standings & R&D Matrix → Monoposto 1–10 Sliders** into the game.
+2. **Log your results.** In **Race Control**, enter qualifying if you want to track it, then record the Grand Prix results.
+3. **Apply the changes.** Copy the gold values into Monoposto by hand and confirm them in the companion. The sheet tracks changes for the entire grid.
+
+Your save stays in your browser. Use **Settings → Export save (JSON)** for a backup and **Import championship backup** to restore it on another device.
+
+<p align="center"><strong><a href="https://k1ngg10.github.io/Monoposto-Companion/">Open Monoposto Companion →</a></strong></p>
 
 ---
 
@@ -87,7 +92,7 @@ This is an **unofficial, fan-made, non-commercial project**, built for personal 
 
 All company names, team names, sponsor names, logos and other trademarks shown in this project belong to their respective owners. They are used for identification and fan purposes only, and no copyright or trademark infringement is intended. If you are a rights holder and would like any material removed, please [open an issue](https://github.com/k1ngg10/Monoposto-Companion/issues) and it will be taken down.
 
-The 2026 grid, teams and season depicted here are a fictional scenario created for a single-player career mode.
+Players configure their own single-player championships. Ratings, team pairings and commercial terms are simulation settings.
 
 This app was developed independently. Any resemblance between its systems, layout or appearance and those of any other game, application or product — existing or otherwise — is **purely coincidental**.
 

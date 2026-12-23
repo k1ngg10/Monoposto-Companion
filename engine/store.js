@@ -1,15 +1,15 @@
 import { draw, year, round2, evolveGrid } from './career.js';
-import { ATR_SCALE_BY_POS } from './aiRdEngine.js?v=career2';
-import { constructorStandings, driverStandings } from './raceSimulator.js?v=career2';
+import { ATR_SCALE_BY_POS } from './aiRdEngine.js?v=career3';
+import { constructorStandings, driverStandings } from './raceSimulator.js?v=career3';
 // STORE — the live save state. Single source of truth for the career.
 // Persists to localStorage; JSON export/import for backup (SPEC §1).
-import { checkGrid } from "./grid.js?v=career2";
+import { checkGrid } from "./grid.js?v=career3";
 import { TEAMS, teamsFor, DRIVER_POOL, DRIVERS, RESERVE_DRIVERS, teamById, tierOf, ENTRY_TIERS, driversOfTeam, driverById, activeDrivers } from '../data/teamsAndDrivers.js?v=grid1';
-import { computeSponsorEconomy, puContractCost, puById, sponsorsOfTeam } from '../data/sponsorsAndEngines.js?v=grid1';
+import { computeSponsorEconomy, puContractCost, puById, sponsorPair, sponsorsOfTeam } from '../data/sponsorsAndEngines.js?v=career3';
 import { initialFacilityNodes, syncLegacyFacilities, allFacilityNodes, hasFacilityNode } from '../data/facilitiesCatalog.js?v=20261218a';
 import { initialPartsState, partById } from '../data/partsCatalog.js?v=20261022m';
-import { ensureAiState, computeSeason2Preview } from './aiRdEngine.js?v=career2';
-import { parseSave } from './saveValidation.js?v=career2';
+import { ensureAiState, computeSeason2Preview } from './aiRdEngine.js?v=career3';
+import { parseSave } from './saveValidation.js?v=career3';
 
 const KEY = 'monoposto-companion-save-v1';
 let unreadableSave = null;
@@ -94,22 +94,11 @@ function migrate(s) {
   // Legacy careers have no random key. Their simulated past must be stable
   // even when reloading before the next save.
   s.seed??=Array.from(s.teamId).reduce((n,c)=>Math.imul(n,31)+c.charCodeAt(0)|0,2026);
-  const board = sponsorsOfTeam(s.teamId);
-  if (board.length) {
-    const validIds = [...new Set((s.activeSponsors || []).filter(id => board.some(sp => sp.id === id)))];
-    if (validIds.length !== 2 || s.activeSponsors.length !== 2) {
-      const nextIds = validIds.slice(0, 2);
-      for (const sp of board) {
-        if (nextIds.length >= 2) break;
-        if (!nextIds.includes(sp.id)) nextIds.push(sp.id);
-      }
-      s.activeSponsors = nextIds;
-    }
-  }
+  s.activeSponsors=sponsorPair(s.teamId,s.activeSponsors,s.sponsorBoard);
   if (typeof s.puCost === 'undefined') {
     const team = teamById(s.teamId);
     const pu = puById(s.puId || team?.pu);
-    const spEcon = computeSponsorEconomy(s.teamId, s.activeSponsors);
+    const spEcon = computeSponsorEconomy(s.teamId, s.activeSponsors, s.sponsorBoard);
     const cost = puContractCost(team, pu);
     s.signingCash = spEcon.signingCashM;
     s.puCost = cost;
@@ -157,7 +146,8 @@ function persist() {
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
     storageWarning = false;
-  } catch { warnStorage(); }
+    return true;
+  } catch { warnStorage(); return false; }
 }
 
 export function recoveryJSON() { return unreadableSave; }
@@ -183,6 +173,7 @@ export function newSave({
   const tier = ENTRY_TIERS[tierOf(team)];
   const resolvedPuId = team.works ? team.pu : (puId || team.pu);
   const pu = puById(resolvedPuId);
+  activeSponsors=sponsorPair(teamId,activeSponsors);
   const spEcon = computeSponsorEconomy(teamId, activeSponsors);
   const signingCash = spEcon.signingCashM;
   const puCost = puContractCost(team, pu);
@@ -269,7 +260,7 @@ export function newSave({
   return state;
 }
 
-export function save() { persist(); }
+export function save() { return persist(); }
 export function wipe() {
   try { localStorage.removeItem(KEY); }
   catch {
@@ -558,8 +549,15 @@ export function startNextSeason(s = state, championSummary = {}) {
     const outgoing=original.roster[i];
     return [d.id,oldSync.drivers[outgoing.id]||{speed:outgoing.speed,risk:outgoing.risk}];
   }));
+  // Pay the new contract once, in the same atomic save as the season reset.
+  // Retain the three offered brands when changing pairs. A legacy fourth
+  // brand may occupy either the balanced or weekly slot in a migrated save.
+  s.sponsorBoard=sponsorsOfTeam(s.teamId,s.sponsorBoard??s.activeSponsors).map(sp=>sp.id);
+  const activeSponsors=sponsorPair(s.teamId,championSummary.activeSponsors??s.activeSponsors,s.sponsorBoard);
+  const {signingCashM}=computeSponsorEconomy(s.teamId,activeSponsors,s.sponsorBoard);
   // The calendar template keeps its weekday alignment across simulated years.
-  Object.assign(s,{season:s.season+1,date:'2026-02-20',cash:round2(s.cash+prize),
+  Object.assign(s,{season:s.season+1,date:'2026-02-20',cash:round2(s.cash+prize+signingCashM),
+    activeSponsors,signingCash:signingCashM,
     seasonStartPower:Object.fromEntries(grid.map(row=>[row.team.id,row.nextStartPower])),
     aiTeams:{},teamDp:{},dpTotal:0,regFocus:'current',nextSeasonDpBank:0,atrHistory:[],
     parts:initialPartsState('none').parts,specEffects:{car1:null,car2:null},tasks:[],
@@ -577,7 +575,7 @@ export function startNextSeason(s = state, championSummary = {}) {
       ai.weeklyDpBase=round2(3.2+draw(s,t.id,'staff')*1.65);
     }
   }
-  s.ledger.push({date:s.date,type:'season-started',season:s.season,bonusCash:prize});
+  s.ledger.push({date:s.date,type:'season-started',season:s.season,bonusCash:prize,signingCashM,activeSponsors});
   if(original===state) {
     try {localStorage.setItem(KEY,JSON.stringify(s));}
     catch { warnStorage(); return original; }

@@ -23,6 +23,67 @@ export function wearFactors(s) {
   })));
 }
 
+// Game probabilities. Damage chance is independent of spread. The last two
+// probabilities are conditional on damage and specify exactly two or three hits.
+// The component weights use the same order as elements.
+const impacts = {
+  unknown:    {chance:.32, two:.12, three:.02, weights:[3,2,2,2,2,3]},
+  crash:      {chance:.37, two:.21, three:.04, weights:[2,3,2,2,3,5]},
+  heavy:      {chance:.88, two:.42, three:.18, weights:[4,4,3,3,3,5]},
+  mechanical: {chance:1,   two:.16, three:.02, weights:[6,5,3,2,2,2]},
+  electrical: {chance:1,   two:.12, three:.01, weights:[0,0,4,4,5,0]},
+  other:      {chance:0,   two:0,   three:0,   weights:[]}
+};
+
+// Keep the original draw and severity for races already logged before v2.
+// Otherwise loading a save would change historical installations and cash.
+function originalHit(pool,cause,rand) {
+  const weights=cause==='electrical'?[0,0,3,4,5,0]:isMechanical(cause)?[6,4,3,2,2,1]:[2,3,1,1,2,6];
+  let victim=-1,high=-1;
+  pool.forEach((u,i)=>{
+    const score=weights[i]*(1+u.wear[u.active]/60)*rand('part'+i);
+    if(score>high){high=score;victim=i;}
+  });
+  return [victim];
+}
+
+function chooseHits(pool,rule,rand,recent) {
+  const spread=rand('spread');
+  const count=spread<rule.three?3:spread<rule.three+rule.two?2:1;
+  const picked=[];
+  for(let k=0;k<count;k++){
+    // Weighted sampling without replacement. Rotate the primary fault and
+    // discourage repeats on the last two inspections of this particular car.
+    const weights=rule.weights.map((base,i)=>{
+      if(!base||picked.includes(i)||(!k&&recent[0]?.[0]===i))return 0;
+      const unit=pool[i];
+      const repeat=recent[0]?.includes(i) ? .22 : recent[1]?.includes(i) ? .55 : 1;
+      return base*repeat*(1+unit.wear[unit.active]/75);
+    });
+    let ticket=rand('fault'+k)*weights.reduce((sum,w)=>sum+w,0);
+    const index=weights.findIndex(w=>(ticket-=w)<0);
+    if(index<0)break;
+    picked.push(index);
+  }
+  return picked;
+}
+
+function inspect(pool,cause,rand,recent,model) {
+  const rule=impacts[cause];
+  if(!rule||rand('impact')>=rule.chance)return [];
+  const hits=model===2?chooseHits(pool,rule,rand,recent):originalHit(pool,cause,rand);
+  recent.unshift(hits);
+  recent.length=Math.min(recent.length,2);
+  return hits.map((index,k)=>{
+    const unit=pool[index],before=unit.wear[unit.active];
+    const retire=k===0 ? isMechanical(cause)||cause==='heavy'||rand('scrap')<.45
+      : rand('secondary'+k)<(cause==='heavy' ? .7 : .3);
+    const wear=retire?100:Math.min(100,round2(before+25+rand(k?'wear'+k:'wear')*25));
+    unit.wear[unit.active]=wear;
+    return {code:elements[index].code,number:unit.active+1,wear};
+  });
+}
+
 // Rebuild from saved events rather than mutating 144 counters on every visit.
 // A seat retains its pool after a transfer. No cost is backdated to legacy races.
 export function garage(s, until = 22, preview = true) {
@@ -32,6 +93,7 @@ export function garage(s, until = 22, preview = true) {
   const next=(past.at(-1)||0)<22 ? (past.at(-1)||0)+1 : null;
   for (const seat of Object.values(current)) {
     const team=seat.split('.')[0];
+    const recent=[];
     const pool=seats[seat]=elements.map(()=>({wear:[0],active:0}));
     for(const n of [...past,...(preview&&next?[next]:[])]) {
       const race=n===next?null:s.results[n];
@@ -41,12 +103,8 @@ export function garage(s, until = 22, preview = true) {
       const dnf=race?.entries[driver]===null;
       const cause=dnf ? (race.incidents?.[driver] || 'unknown') : null;
       const rand=key=>draw(s,seat,n,key);
-      const chance={unknown:.32,crash:.37,heavy:.88,mechanical:1,electrical:1,other:0}[cause]||0;
-      const damage=dnf && rand('impact')<chance;
-      const weights= cause==='electrical'?[0,0,3,4,5,0]:isMechanical(cause)?[6,4,3,2,2,1]:[2,3,1,1,2,6];
-      let victim=-1, high=-1;
       let penalty=0,fee=0;
-      const installed=[];
+      const installed=[],excessParts=[];
       for (const [i,e] of elements.entries()) {
         const unit=pool[i], worn=unit.wear[unit.active]>=100;
         const option=s.fitOrders?.[n]?.[seat]?.[i];
@@ -55,7 +113,12 @@ export function garage(s, until = 22, preview = true) {
         else if((n>1&&option==='new')||(worn&&spare<0)) {
           unit.active=unit.wear.push(0)-1;
           const excess=unit.wear.length-allowance(s,e);
-          if(excess>0) {penalty+=excess===1?10:5;fee+=e.cost;}
+          if(excess>0 && (!race||race.seats)){
+            const places=excess===1?10:5;
+            penalty+=places;
+            fee+=e.cost;
+            excessParts.push({code:e.code,number:unit.wear.length,places,cost:e.cost});
+          }
           installed.push(e.code+' #'+unit.wear.length);
         } else if(worn) unit.active=spare;
         if(!race) continue;
@@ -65,20 +128,14 @@ export function garage(s, until = 22, preview = true) {
         const load=(.52+.48*distance)*(dnf?.67:1)*(race.wear?.[seat]||1);
         const rate=100*allowance(s,e)/22*(.79+.21*rand('rate'+i));
         unit.wear[unit.active]=Math.min(100,round2(unit.wear[unit.active]+load*rate));
-        const score=weights[i]*(1+unit.wear[unit.active]/60)*rand('part'+i);
-        if(score>high){high=score;victim=i;}
       }
-      if(race && !race.seats) {fee=0;penalty=0;}
       if(fee && race) costs[team]=round2((costs[team]||0)+fee);
       if(penalty) (drops[n]??={})[driver]=penalty;
-      let damageNote='';
-      if(damage) {
-        const u=pool[victim],before=u.wear[u.active];
-        const writeOff=isMechanical(cause)||cause==='heavy'||rand('scrap')<.45;
-        u.wear[u.active]=writeOff?100:Math.min(100,round2(before+25+rand('wear')*25));
-        damageNote=elements[victim].code+' #'+(u.active+1)+(u.wear[u.active]>=100?' unusable · replace': ' inspected · '+Math.round(u.wear[u.active])+'% wear');
-      }
-      if(installed.length||dnf) reports.push({seat,driver,n,cause,damageNote,installed,penalty,fee:round2(fee),pending:!race});
+      const damage=dnf?inspect(pool,cause,rand,recent,race.damageModel):[];
+      const damageNote=damage.map(d=>d.code+' #'+d.number+
+        (d.wear>=100?' unusable · replace':' inspected · '+Math.floor(d.wear)+'% wear')).join(' / ');
+      if(installed.length||dnf) reports.push({seat,driver,n,cause,damage,damageNote,
+        installed,excessParts,penalty,fee:round2(fee),pending:!race});
     }
   }
   return {seats,costs,reports:reports.sort((a,b)=>b.n-a.n),next,drops};
@@ -86,9 +143,13 @@ export function garage(s, until = 22, preview = true) {
 
 export function settleUnits(s) {
   const report=garage(s);
+  report.playerCharge=0;
   for (const t of teamsFor(s)) {
     const delta=round2((report.costs[t.id]||0)-(s.unitCharges?.[t.id]||0));
-    if(t.id===s.teamId) s.cash=round2(s.cash-delta);
+    if(t.id===s.teamId) {
+      report.playerCharge=delta;
+      s.cash=round2(s.cash-delta);
+    }
     else if(delta) {
       const ai=s.aiTeams[t.id];
       ai.budget=round2((ai.budget??3)-delta);

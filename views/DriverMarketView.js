@@ -2,15 +2,15 @@
 // Evaluates Rule 1 (Veteran 38+ Retirement Check), Rule 2 (35% Teammate Hot Seat),
 // and Rule 3 (Prestige & Fan Rating Gate: Fan Rating 25+ for Speed 8, Fan Rating 45+ & Car Power 6+ for Speed 9).
 import { activeDrivers, teamById } from '../data/teamsAndDrivers.js?v=grid1';
-import { getState, playerTeam, monopostoPower, driverLiveStats } from '../engine/store.js?v=career2';
+import { getState, playerTeam, monopostoPower, driverLiveStats } from '../engine/store.js?v=career3';
 import {
   contractWindowReport,
   teammateH2H,
   contractEligibilityForPlayer,
   isContractWindowOpen
-} from '../engine/driverMarketEngine.js?v=career2';
-import { driverStandings } from '../engine/raceSimulator.js?v=career2';
-import { topbarHTML, openDriverDossierModal, fmt$ } from './shared.js?v=career2';
+} from '../engine/driverMarketEngine.js?v=career3';
+import { driverStandings } from '../engine/raceSimulator.js?v=career3';
+import { topbarHTML, openDriverDossierModal, fmt$ } from './shared.js?v=career3';
 
 export function render(root) {
   const s = getState();

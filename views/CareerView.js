@@ -1,8 +1,8 @@
-import {getState,save,seasonSummary} from '../engine/store.js?v=career2';
-import {garage,allowance,causes,elements} from '../engine/powerUnits.js';
+import {getState,save,seasonSummary} from '../engine/store.js?v=career3';
+import {garage,allowance,causes,elements} from '../engine/powerUnits.js?v=career3';
 import {year,resetYear} from '../engine/career.js';
 import {driversOfTeam,driverById,teamById,teamsFor} from '../data/teamsAndDrivers.js?v=grid1';
-import {topbarHTML,fmt$} from './shared.js?v=career2';
+import {topbarHTML,fmt$} from './shared.js?v=career3';
 
 const fixed=n=>Number(n).toFixed(2);
 const place=n=>n>15?'Back of grid':n+'-place drop';
@@ -12,7 +12,7 @@ const pct=n=>n>=100?'Out':Math.floor(n)+'%';
 const eventText=r=>[
   r.cause?causes[r.cause]+' · '+(r.damageNote||'No additional damage'):'',
   r.installed.length?(r.pending?'Planned':'Fitted')+' · '+r.installed.join(', '):'',
-  r.penalty?place(r.penalty)+' · '+fmt$(r.fee):''
+  r.penalty?(r.pending?'Projected charge ':'Charged ')+fmt$(r.fee)+' · Reference grid · '+place(r.penalty):''
 ].filter(Boolean).join(' / ');
 
 export function renderGarage(root) {
@@ -44,7 +44,7 @@ export function renderGarage(root) {
         </div>
         <footer>${mine&&n>1?`<select aria-label="R${n} ${e.code} installation" data-fit="${i}">
           <option value="auto">Auto · #${garageAuto[i].active+1}</option>${options}
-          <option value="new" ${active==='new'?'selected':''}>New #${pool.wear.length+1}${pool.wear.length>=limit?' · '+place(pool.wear.length===limit?10:5)+' · '+fmt$(e.cost):' · allocated'}</option>
+          <option value="new" ${active==='new'?'selected':''}>New #${pool.wear.length+1}${pool.wear.length>=limit?' · '+fmt$(e.cost)+' excess fee':' · allocated'}</option>
         </select>`:`<small>${!n?'Final inventory':mine?'Factory fit':'Rival allocation'} · ${Math.max(0,limit-count)} unused</small>`}</footer>
       </article>`;
     }).join('');
@@ -52,7 +52,7 @@ export function renderGarage(root) {
       <section class="cr-lead cr-engine">
         <div class="cr-kicker">${year(s)} / ENGINEERING · ${n?'ROUND '+n:'SEASON END'}</div>
         <h1 class="page">Power units</h1>
-        <p>Each seat keeps its own parts through driver changes. Each card shows units used against the season limit, including planned installations.</p>
+        <p>Each seat keeps its own parts through driver changes. Each card includes planned installations. Only excess parts cost money. Your actual qualifying position stays unchanged.</p>
         <div class="cr-tools">${dropdown(s,team)}
           ${drivers.map((d,j)=>`<button class="btn small ${j===index?'primary':''}" data-seat="${j}">#${d.no} · ${d.last}</button>`).join('')}
         </div>
@@ -60,7 +60,8 @@ export function renderGarage(root) {
       <section class="cr-box cr-tools">
         <div><div class="cr-kicker">${n?'R'+n+' / INSTALLATION PLAN':'FINAL INSPECTION'}</div>
           <b class="${pending?.penalty?'cr-gold':''}">${pending?eventText(pending):n?'Retain current set · no penalty':'No further installations'}</b>
-          ${work?`<p>Last DNF · R${work.n} · ${eventText(work)}</p>`:''}
+          ${pending?.fee?`<p>${pending.excessParts.map(e=>e.code+' #'+e.number+' · '+fmt$(e.cost)).join(' / ')}</p>`:''}
+          ${work?`<p>Last DNF · R${work.n} · ${causes[work.cause]} · ${work.damageNote||'No additional damage'}</p>`:''}
         </div>
         <div><small>Team costs to date</small><br><b>${fmt$(plan.costs[team]||0)}</b></div>
         <a class="btn small" href="#/race">Race Control →</a>
@@ -70,8 +71,9 @@ export function renderGarage(root) {
         ${history.map(r=>`<div class="cr-event"><b>R${r.n} · ${driverById(r.driver,s)?.last||r.driver}</b><span>${eventText(r)}</span></div>`).join('')||'<p>Log a race to start tracking wear. Changes and DNF inspections will appear here.</p>'}
       </section>
       <details class="cr-box"><summary>Wear, costs &amp; grid rules</summary>
-        <p>This is a simulated inspection. Select a cause beside a DNF in Race Control. An impact can damage a part or leave all six intact. A mechanical or electrical stop retires one related unit. Unknown uses a lower damage probability. A normal finish only adds mileage.</p>
-        <p>At 100% wear a part is unusable. Auto reuses a serviceable spare first. Choices save immediately and settle when you log the race. The first excess of each type costs ten grid places, later ones five. More than fifteen in total sends the car to the back. Apply the suggested grid manually where possible. The extra budget costs are game rules.</p>
+        <p>Report what you saw in Race Control. The simulator draws up to three distinct components using the cause, wear and recent faults. The primary component rotates between damaged incidents. The outcome stays the same on reload.</p>
+        <p>Chance of any damage · Unknown 32% · Crash 37% · Heavy impact 88% · Other 0%. A mechanical or electrical stop always retires the primary part. An electrical stop only involves the MGU-K, energy store or control electronics.</p>
+        <p>At 100% wear Auto reuses a usable spare before opening a new unit. Fitting a new unit beyond the allowance costs the amount shown in the selector, paid when you save the GP. Race Control shows grid drops for reference. Enter your actual position even if you qualify first.</p>
         <p>Photo · <a href="https://www.astonmartinf1.com/en-GB/news/announcement/aston-martin-aramco-and-honda-celebrate-new-era-at-tokyo-partnership-launch">Honda RA626H / Aston Martin Aramco</a> · Cards are illustrations based on <a href="https://serakota.seesaa.net/article/519787522.html">2026 component references</a>. <a href="https://www.formula1.com/en/latest/article/the-beginners-guide-to-f1-power-unit-penalties.2TSy7BFgEvdNLojGLWS3F1">Power unit rules</a></p>
       </details>
     </main>`;

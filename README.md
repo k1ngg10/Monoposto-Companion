@@ -8,6 +8,7 @@
 
 <p align="center">
   <strong><a href="https://k1ngg10.github.io/Monoposto-Companion/">Launch simulator →</a></strong>
+  · <a href="docs/career.md">Career guide</a>
   · <a href="docs/custom-grid.md">Grid guide</a>
   · <a href="https://github.com/k1ngg10/Monoposto-Companion/issues">Feedback</a>
 </p>
@@ -44,7 +45,8 @@ Fit a part to one car first, or unlock dual production to equip both. Depending 
 
 | System | What you control |
 | --- | --- |
-| Sponsors and budget | Pick two active sponsors. Balance weekly income and performance bonuses against engine contracts, factory costs and production. |
+| Sponsors and budget | Pick two of three partners each season. Compare signing cash, weekly income and performance bonuses. The third pays a retainer. |
+| Power units | Report a DNF and inspect simulated damage across six component types. Reuse spares or budget for excess units. Grid drops are for reference only. |
 | Facilities | Choose from 30 upgrades across engineering, personnel and corporate operations. Expand research capacity, unlock parallel builds or increase income. |
 | Driver market | Track seats at risk, scout reserves and negotiate contracts after rounds 12 and 22. Car performance and fan rating affect who will sign. |
 | Season transition | Focus on the current car, split development evenly or prioritise next season. Preview how regulation changes affect every constructor’s starting power. |
@@ -52,7 +54,7 @@ Fit a part to one car first, or unlock dual production to equip both. Depending 
 ## Using the simulator with Monoposto
 
 1. **Set up the grid.** Create a championship and copy the initial values from **World Standings & R&D Matrix → Monoposto 1–10 Sliders** into the game.
-2. **Log your results.** In **Race Control**, enter qualifying if you want to track it, then record the Grand Prix results.
+2. **Log your results.** In **Race Control**, enter results manually or import one or more screenshots. Check the remaining places, then save your actual Monoposto results.
 3. **Apply the changes.** Copy the gold values into Monoposto by hand and confirm them in the companion. The sheet tracks changes for the entire grid.
 
 Your save stays in your browser. Use **Settings → Export save (JSON)** for a backup and **Import championship backup** to restore it on another device.

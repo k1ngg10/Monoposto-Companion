@@ -1,18 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { driversOfTeam, availableReserves } from '../data/teamsAndDrivers.js?v=grid1';
-import { sponsorsOfTeam } from '../data/sponsorsAndEngines.js?v=grid1';
-import { allowance, elements, garage, startingGrid, seatMap } from '../engine/powerUnits.js';
+import { driversOfTeam, availableReserves, TEAM_POOL } from '../data/teamsAndDrivers.js?v=grid1';
+import { sponsorsOfTeam, computeSponsorEconomy, SPONSOR_WEEKS, sponsorTarget } from '../data/sponsorsAndEngines.js?v=career3';
+import { allowance, elements, garage, startingGrid, seatMap } from '../engine/powerUnits.js?v=career3';
 import { resetYear, driverOutlook } from '../engine/career.js';
 import { reviewRows, mergePositions, readTable } from '../engine/recognition.js';
 import { glyphs } from '../data/glyphs.js';
 
 let saved;
 globalThis.localStorage={getItem:()=>null,setItem:(_,text)=>{saved=text;}};
-const store=await import('../engine/store.js?v=career2');
-const {logResult,constructorStandings}=await import('../engine/raceSimulator.js?v=career2');
-const {computeSeason2Preview,tickAiTeamsRd}=await import('../engine/aiRdEngine.js?v=career2');
-const {signDriverContract}=await import('../engine/driverMarketEngine.js?v=career2');
+const store=await import('../engine/store.js?v=career3');
+const {logResult,constructorStandings}=await import('../engine/raceSimulator.js?v=career3');
+const {computeSeason2Preview,tickAiTeamsRd}=await import('../engine/aiRdEngine.js?v=career3');
+const {signDriverContract}=await import('../engine/driverMarketEngine.js?v=career3');
 
 function career(seed=3456){
   const s=store.newSave({teamId:'porsche',ownerBg:'head-engineer',
@@ -28,6 +28,81 @@ function race(s,n,cause){
   return logResult(s,n,entries,'Dry',60,{incidents:{[id]:cause}});
 }
 
+test('all constructors offer three distinct funding choices with comparable returns at 11 goals',()=>{
+  for(const {id} of TEAM_POOL){
+    const board=sponsorsOfTeam(id);
+    assert.deepEqual(board.map(sp=>sp.strategyTag),['UPFRONT','BALANCED','WEEKLY']);
+    assert.equal(new Set(board.map(sp=>sp.id)).size,3);
+    const totals=board.map(inactive=>{
+      const pair=board.filter(sp=>sp!==inactive).map(sp=>sp.id);
+      const deal=computeSponsorEconomy(id,pair);
+      return deal.signingCashM+SPONSOR_WEEKS*deal.weeklyIncomeM+11*deal.goalPerRaceM;
+    });
+    assert.ok(Math.max(...totals)-Math.min(...totals)<.05,id);
+  }
+  assert.deepEqual([4,5,6].map(sponsorTarget),[14,10,5]);
+});
+test('legacy partners stay signed and a winter change pays exactly one signing bonus',()=>{
+  const old=career();
+  old.activeSponsors=['boss','tagheuer'];
+  const s=store.importJSON(store.exportJSON());
+  assert.deepEqual(s.activeSponsors,['boss','tagheuer']);
+  for(let n=1;n<=22;n++)race(s,n);
+  const before=s.cash,activeSponsors=['applemusic','boss'];
+  const board=sponsorsOfTeam(s.teamId,s.activeSponsors).map(sp=>sp.id);
+  const contracts=board.map(id=>computeSponsorEconomy(s.teamId,board.filter(x=>x!==id),board));
+  assert.equal(new Set(contracts.map(c=>c.signingCashM)).size,3);
+  store.startNextSeason(s,{activeSponsors,prizeBonusM:10});
+  store.startNextSeason(s,{activeSponsors,prizeBonusM:10});
+  assert.equal(s.season,2);
+  assert.deepEqual(s.activeSponsors,activeSponsors);
+  assert.equal(s.cash,Number((before+10+9.3).toFixed(2)));
+  const next=store.importJSON(store.exportJSON());
+  assert.deepEqual(next.sponsorBoard,board);
+  assert.deepEqual(next.activeSponsors,activeSponsors);
+  assert.equal(computeSponsorEconomy(next.teamId,next.activeSponsors,next.sponsorBoard).signingCashM,9.3);
+});
+test('heavy impacts vary from zero to three unique parts and legacy rounds keep one-hit inspections',()=>{
+  const s=career(),seat=seatMap(s)[car(s).id];
+  race(s,1,'heavy');
+  const hits=()=>garage(s,1,false).reports.find(r=>r.seat===seat).damage;
+  const counts=new Set(),codes=new Set();
+  for(let seed=1;seed<=100;seed++){
+    s.seed=seed;
+    const damage=hits();
+    counts.add(damage.length);
+    assert.equal(new Set(damage.map(d=>d.code)).size,damage.length);
+    if(damage.length)codes.add(damage[0].code);
+  }
+  assert.deepEqual(counts,new Set([0,1,2,3]));
+  assert.deepEqual(codes,new Set(elements.map(e=>e.code)));
+  delete s.results[1].damageModel;
+  for(let seed=1;seed<=30;seed++){s.seed=seed;assert.ok(hits().length<=1);}
+});
+test('consecutive primary faults rotate and electrical damage stays in the electrical system',()=>{
+  const s=career(),seat=seatMap(s)[car(s).id];
+  for(let n=1;n<=22;n++)race(s,n,n<=11?'mechanical':'electrical');
+  const reports=garage(s).reports.filter(r=>r.seat===seat&&r.cause);
+  assert.equal(reports.length,22);
+  for(const [i,r] of reports.entries()){
+    assert.ok(r.damage.length>=1&&r.damage.length<=3);
+    if(i)assert.notEqual(reports[i-1].damage[0].code,r.damage[0].code);
+    if(r.cause==='electrical')assert.ok(r.damage.every(d=>['CE','MGU-K','ES'].includes(d.code)));
+  }
+});
+test('an eight-row GP import and two manual position changes survive a save and correction',()=>{
+  const s=career(),order=grid(s);
+  const rows=Object.keys(order).slice(2,10).map((id,i)=>({id,position:i+1}));
+  const draft=mergePositions(order,rows);
+  const [a,b]=Object.keys(order).slice(-2);
+  [draft[a],draft[b]]=[draft[b],draft[a]];
+  assert.equal(new Set(Object.values(draft)).size,24);
+  logResult(s,1,draft,'Dry',60);
+  const cash=s.cash;
+  logResult(s,1,draft,'Dry',60);
+  assert.equal(s.cash,cash);
+  assert.deepEqual(store.importJSON(store.exportJSON()).results[1].entries,draft);
+});
 test('electrical failures inspect an electrical component and never punish driver form',()=>{
   const s=career(),id=car(s).id,seat=seatMap(s)[id];
   for(let n=1;n<=3;n++)race(s,n,'electrical');
@@ -161,7 +236,8 @@ test('malformed new save fields are rejected without overwriting the current sav
   race(s,1);
   store.save();
   const original=saved;
-  for(const change of [{fitOrders:{2:{'porsche.0':{0:-1}}}},
+  for(const change of [{sponsorBoard:'invalid'},{results:{1:{entries:{},rewards:{sponsorGoalCashM:'oops'}}}},
+    {fitOrders:{2:{'porsche.0':{0:-1}}}},
     {seasonHistory:[{season:1,teams:[null]}]},{unitCharges:{porsche:'9'}},
     {aiTeams:{porsche:{project:{size:0}}}},{results:{1:{entries:{},seats:{BAD:7}}}}]){
     assert.throws(()=>store.importJSON(JSON.stringify({...s,...change})));

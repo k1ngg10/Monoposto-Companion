@@ -1,20 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultGrid, f1Grid, checkGrid, teamPair, swapTeam, seatDriver, customDriver } from '../engine/grid.js?v=career2';
+import { defaultGrid, f1Grid, checkGrid, teamPair, swapTeam, seatDriver, customDriver } from '../engine/grid.js?v=career3';
 import { TEAM_POOL, teamById, teamsFor, driversOfTeam, DRIVER_POOL, availableReserves } from '../data/teamsAndDrivers.js?v=grid1';
-import { sponsorsOfTeam, PU_SUPPLIERS } from '../data/sponsorsAndEngines.js?v=grid1';
+import { sponsorsOfTeam, PU_SUPPLIERS } from '../data/sponsorsAndEngines.js?v=career3';
 import { CALENDAR } from '../data/calendar2026.js';
-import { gridStrip } from '../views/GridEditor.js?v=career2';
+import { gridStrip } from '../views/GridEditor.js?v=career3';
 
 let data;
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
   getItem: () => data, setItem: (_, s) => { data = s; }, removeItem: () => { data = null; }
 }});
-const store = await import('../engine/store.js?v=career2');
-const { logResult, constructorStandings, driverStandings } = await import('../engine/raceSimulator.js?v=career2');
-const { weeklyTick } = await import('../engine/timeEngine.js?v=career2');
-const { computeSeason2Preview } = await import('../engine/aiRdEngine.js?v=career2');
-const { contractWindowReport } = await import('../engine/driverMarketEngine.js?v=career2');
+const store = await import('../engine/store.js?v=career3');
+const { logResult, constructorStandings, driverStandings } = await import('../engine/raceSimulator.js?v=career3');
+const { weeklyTick } = await import('../engine/timeEngine.js?v=career3');
+const { computeSeason2Preview } = await import('../engine/aiRdEngine.js?v=career3');
+const { contractWindowReport } = await import('../engine/driverMarketEngine.js?v=career3');
 const start = (draft, teamId, puId) => store.newSave({ ...draft, teamId, puId,
   activeSponsors: sponsorsOfTeam(teamId).slice(0, 2).map(x => x.id), ownerBg: 'cfo' });
 
@@ -33,7 +33,7 @@ test('all extra constructors have functional sponsor, engine and career choices'
   for (const t of TEAM_POOL) {
     const draft = base.grid.includes(t.id) ? base : swapTeam(base, 0, t.id);
     const s = start(draft, t.id, t.pu === 'tbd' ? 'mercedes' : t.pu);
-    assert.equal(sponsorsOfTeam(t.id).length, 4);
+    assert.equal(sponsorsOfTeam(t.id).length, 3);
     assert.equal(teamsFor(s).length, 12);
     assert.equal(driversOfTeam(t.id, s).length, 2);
     assert.ok(PU_SUPPLIERS.some(p => p.id === s.puId));

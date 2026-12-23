@@ -1,7 +1,7 @@
 // Version 1 saves can come from disk or the browser. Validate both before
 // migration, which looks up IDs and calculates derived fields.
-import { causes } from './powerUnits.js';
-import { driverIdAllowed, checkGrid } from './grid.js?v=career2';
+import { causes } from './powerUnits.js?v=career3';
+import { driverIdAllowed, checkGrid } from './grid.js?v=career3';
 import { DRIVERS, TEAMS, teamById } from '../data/teamsAndDrivers.js?v=grid1';
 import { CALENDAR } from '../data/calendar2026.js?v=20261022m';
 import { partById } from '../data/partsCatalog.js?v=20261022m';
@@ -56,6 +56,8 @@ export function parseSave(text) {
   for (const key of ['parts', 'driverStats', 'aiTeams', 'contractMoves']) {
     check(Object.values(s[key] ?? {}).every(record));
   }
+  if ('sponsorBoard' in s) check(Array.isArray(s.sponsorBoard) && s.sponsorBoard.length===3
+    && s.sponsorBoard.every(id=>typeof id==='string') && new Set(s.sponsorBoard).size===3);
   if ('season' in s) check(Number.isSafeInteger(s.season) && s.season>0);
   if ('seed' in s) check(Number.isSafeInteger(s.seed));
   if ('unitCharges' in s) check(record(s.unitCharges)&&Object.values(s.unitCharges).every(Number.isFinite));
@@ -112,13 +114,14 @@ export function parseSave(text) {
     check(roundIds.has(round) && record(race) && record(race.entries));
     check(Object.values(race.entries).every(p => p === null ||
       (Number.isInteger(p) && p >= 1 && p <= DRIVERS.length)));
+    if(race.damageModel!=null)check(race.damageModel===1||race.damageModel===2);
     if(race.seats!=null){
       check(record(race.seats)&&new Set(Object.values(race.seats)).size===24&&Object.keys(race.seats).length===24);
       for(const [id,seat] of Object.entries(race.seats))check(driverIdAllowed(id)&&validSeat(seat));
     }
     if(race.incidents!=null)check(record(race.incidents)&&Object.values(race.incidents).every(c=>Object.hasOwn(causes,c)));
     for(const key of ['wear','power'])if(key in race)check(record(race[key])&&Object.values(race[key]).every(Number.isFinite));
-    if (race.rewards) check(record(race.rewards) && ['totalCashM', 'totalRp', 'fanDelta']
+    if (race.rewards) check(record(race.rewards) && ['totalCashM', 'totalRp', 'fanDelta', 'sponsorQuoteM', 'sponsorGoalCashM']
       .every(k => Number.isFinite(race.rewards[k] ?? 0)));
   }
   // Older builds used "quali". Never let an older result mask an edited grid.

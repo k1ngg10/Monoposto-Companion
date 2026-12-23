@@ -10,11 +10,11 @@ import {
   wipe,
   driverPriorityStatus,
   unmanufacturedBlueprints
-} from '../engine/store.js?v=career2';
-import { advance, agenda, prettyDate, fromISO, queueFacility, canAdvanceCalendar } from '../engine/timeEngine.js?v=career2';
+} from '../engine/store.js?v=career3';
+import { advance, agenda, prettyDate, fromISO, queueFacility, canAdvanceCalendar } from '../engine/timeEngine.js?v=career3';
 import { nextRace, nextUnloggedRace, CALENDAR } from '../data/calendar2026.js?v=20261022m';
 import { teamById } from '../data/teamsAndDrivers.js?v=grid1';
-import { puById, puContractCost, computeSponsorEconomy } from '../data/sponsorsAndEngines.js?v=grid1';
+import { puById, puContractCost, computeSponsorEconomy } from '../data/sponsorsAndEngines.js?v=career3';
 import {
   FACILITY_BACKDROPS,
   FACILITY_BRANCHES,
@@ -28,8 +28,8 @@ import {
   startResearch,
   manufactureQuote,
   startManufacture
-} from '../engine/rdEngine.js?v=career2';
-import { topbarHTML, refreshHUD, floater, fmt$, openDeleteConfirmModal } from './shared.js?v=career2';
+} from '../engine/rdEngine.js?v=career3';
+import { topbarHTML, refreshHUD, floater, fmt$, openDeleteConfirmModal } from './shared.js?v=career3';
 
 let running = false;
 let rafId = null;
@@ -113,7 +113,7 @@ export function render(root) {
   const team = teamById(s.teamId);
   const hqCity = team.hq || 'Factory';
   const pu = puById(s.puId || team.pu);
-  const spEcon = computeSponsorEconomy(s.teamId, s.activeSponsors);
+  const spEcon = computeSponsorEconomy(s.teamId, s.activeSponsors, s.sponsorBoard);
   const signingCash = typeof s.signingCash === 'number' ? s.signingCash : spEcon.signingCashM;
   const puCost = typeof s.puCost === 'number' ? s.puCost : puContractCost(team, pu);
   const { ord, month } = dateParts(s.date);
@@ -170,7 +170,7 @@ export function render(root) {
             <div id="feed-items">
               ${isDay1 ? `
                 <div class="card pos feed-day1-card"><div><div class="ct">Sponsor Signing Bonus</div><div class="cs">${team.name} sponsor package — Day 1 payout (+$${spEcon.weeklyIncomeK}k/wk recurring)</div></div><div class="amt pos">+${fmt$(signingCash)}</div></div>
-                <div class="card neg feed-day1-card"><div><div class="ct">Power Unit — ${pu ? pu.name : 'In-House'}</div><div class="cs">${team.works ? 'In-House Works PU R&D & Dyno Cap Allocation' : 'Customer engine supply contract'} — deducted from bank</div></div><div class="amt neg">−${fmt$(puCost)}</div></div>
+                ${s.season===1?`<div class="card neg feed-day1-card"><div><div class="ct">Power Unit — ${pu ? pu.name : 'In-House'}</div><div class="cs">${team.works ? 'In-House Works PU R&D & Dyno Cap Allocation' : 'Customer engine supply contract'} — deducted from bank</div></div><div class="amt neg">−${fmt$(puCost)}</div></div>`:''}
               ` : ''}
               <div class="hint" id="hint">Use <b>▶ AUTO ADVANCE</b> (day-by-day sweep) or <b>+1 DAY</b> (single-day step) to roll the calendar forward. Advancing automatically pauses on task completions and locks on Race Weekends until results are logged.</div>
             </div>

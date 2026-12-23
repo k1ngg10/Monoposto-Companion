@@ -16,17 +16,17 @@ import {
   driverLiveStats,
   getMonopostoDiffs,
   confirmMonopostoSync
-} from '../engine/store.js?v=career2';
+} from '../engine/store.js?v=career3';
 import {
   ensureAiState,
   isRegAdaptationUnlocked,
   regulationProtectionPct,
   REG_FOCUS_MODES
-} from '../engine/aiRdEngine.js?v=career2';
-import { constructorStandings } from '../engine/raceSimulator.js?v=career2';
-import { contractWindowReport } from '../engine/driverMarketEngine.js?v=career2';
-import { prettyDate, daysBetween } from '../engine/timeEngine.js?v=career2';
-import { openDriverDossierModal } from './shared.js?v=career2';
+} from '../engine/aiRdEngine.js?v=career3';
+import { constructorStandings } from '../engine/raceSimulator.js?v=career3';
+import { contractWindowReport } from '../engine/driverMarketEngine.js?v=career3';
+import { prettyDate, daysBetween } from '../engine/timeEngine.js?v=career3';
+import { openDriverDossierModal } from './shared.js?v=career3';
 
 let matrixViewMode = 'all'; // 'all' | 'sliders' | 'rdspy'
 

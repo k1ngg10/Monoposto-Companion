@@ -1,29 +1,32 @@
 // SPONSORS & STAFF — the money pillar and the people pillar (SPEC §6).
-// Only the 2 active sponsors show objective cards; the other two pay 35% passive board retainer.
-import { sponsorsOfTeam, puById, puContractCost, sponsorBreakdown, computeSponsorEconomy } from '../data/sponsorsAndEngines.js?v=grid1';
+// Only the 2 active sponsors show objective cards; the third pays 35% passive board retainer.
+import { sponsorsOfTeam, sponsorTarget, sponsorBreakdown, computeSponsorEconomy } from '../data/sponsorsAndEngines.js?v=career3';
 import { teamById } from '../data/teamsAndDrivers.js?v=grid1';
 import { STAFF } from '../data/facilitiesCatalog.js?v=20261218a';
-import { getState, save, log } from '../engine/store.js?v=career2';
-import { topbarHTML, fmt$ } from './shared.js?v=career2';
+import { getState, save, log, teamMonopostoPower } from '../engine/store.js?v=career3';
+import { topbarHTML, fmt$ } from './shared.js?v=career3';
 
 let msg = '', msgErr = false;
 
 export function render(root) {
   const s = getState();
   const team = teamById(s.teamId);
-  const pu = puById(s.puId || team.pu);
-  const puCost = puContractCost(team, pu);
-  const board = sponsorsOfTeam(s.teamId);
-  const spEcon = computeSponsorEconomy(s.teamId, s.activeSponsors);
+  const board = sponsorsOfTeam(s.teamId,s.sponsorBoard??s.activeSponsors);
+  const target=sponsorTarget(teamMonopostoPower(s.teamId,s));
+  const spEcon = computeSponsorEconomy(s.teamId, s.activeSponsors, s.sponsorBoard);
   root.innerHTML = `${topbarHTML(true)}
     <h1 class="page">SPONSORS &amp; STAFF</h1>
-    <div class="sub">${team.name} sponsor package — Day 1 Signing Cash <b style="color:var(--green)">+${fmt$(spEcon.signingCashM)}</b> · ${pu ? pu.name : 'Works'} PU <b style="color:#ff7a6e">−${fmt$(puCost)}</b> (${team.works ? 'In-House Works Cap Allocation' : 'Customer Supply Contract'}) · Weekly Sponsor Base <b style="color:#38b6ff">+$${spEcon.weeklyIncomeK}k/wk</b> across 38 weeks · Active Race Goal Pool <b style="color:var(--gold)">+$${spEcon.goalPerRaceK}k/race</b>.</div>
+    <div class="cr-box cr-deal">
+      <div class="cr-kicker">${team.name} · Season ${s.season}</div>
+      <div class="cr-tools"><b>${fmt$(s.signingCash??spEcon.signingCashM)} at signing</b><b>$${spEcon.weeklyIncomeK}k / week</b><b>$${spEcon.goalPerRaceK}k / goal</b></div>
+      <p>Get at least one car to P${target} or better to earn both race bonuses. Car power 6–10 requires P5, power 5 requires P10 and power 1–4 requires P14. You can change sponsors each winter.</p>
+    </div>
     ${msg ? `<div class="${msgErr ? 'err' : 'sub'}" style="${msgErr ? '' : 'color:var(--green)'}">${msg}</div>` : ''}
-    <div class="dept">Sponsors (2 Primary Active · 2 Passive Board Retainers)</div>
+    <div class="dept">Sponsors · 2 active / 1 retainer</div>
     <div class="pickgrid wz-spgrid">
       ${board.map(sp => {
         const active = s.activeSponsors.includes(sp.id);
-        const bk = sponsorBreakdown(sp);
+        const bk = sponsorBreakdown(sp,active);
         return `<div class="pick wz-sp-card ${active ? 'on' : ''}">
           <div class="wz-sp-well" style="background:${sp.logoBg || '#ffffff'}">
             ${sp.logo ? `<img class="wz-sp-logo" src="${sp.logo}" alt="${sp.name}" referrerpolicy="no-referrer">` : `<span class="wz-sp-word">${sp.name}</span>`}
@@ -32,13 +35,13 @@ export function render(root) {
             <div class="pt">${sp.name}</div>
             <span class="wz-sp-strat">${sp.strategyTag || sp.role}</span>
           </div>
-          <div class="ps">${sp.role} · ${sp.objectiveType}</div>
+          <div class="ps">${active?'✓ Active partner':'35% retainer'} · ${sp.role}</div>
           <div class="wz-sp-breakdown">
-            <div><span>Day 1 Signing Base</span><b>+${bk.signingText}</b></div>
-            <div><span>Weekly Base (38 wks)</span><b class="weekly">${bk.weeklyText}</b></div>
-            <div><span>Race Goal Bonus</span><b class="gold">${bk.goalText}</b></div>
+            <div><span>Signing terms</span><b>+${bk.signingText}</b></div>
+            <div><span>Weekly income</span><b class="weekly">${bk.weeklyText}</b></div>
+            <div><span>Race Goal Bonus</span><b class="gold">${active?bk.goalText:'—'}</b></div>
           </div>
-          <div class="ps wz-sp-goal">${active && sp.objective ? `<b style="color:#fff">Active Goal (100%):</b> ${sp.objective}` : '<b>Passive Board Partner:</b> Pays 35% signing &amp; weekly retainer automatically.'}</div>
+          <div class="ps wz-sp-goal">${active?sp.pitch:'Retainer amounts shown. No race goal.'}</div>
         </div>`;
       }).join('')}
     </div>

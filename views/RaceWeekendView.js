@@ -1,10 +1,11 @@
+import {computeSponsorEconomy,sponsorsOfTeam,sponsorTarget} from '../data/sponsorsAndEngines.js?v=career3';
 import {year,resetYear} from '../engine/career.js';
-import {garage,startingGrid,causes} from '../engine/powerUnits.js';
+import {garage,startingGrid,causes} from '../engine/powerUnits.js?v=career3';
 import {pickResults} from './ImportView.js';
 import {mergePositions} from '../engine/recognition.js';
 // RACE WEEKEND — Two-Stage Full-Grid Session Control:
 // Stage 1: QUALIFYING SESSION (24-driver starting grid P1–P24 + required lap times,
-//          with a toggle for "Grid Positions Only (No Lap Time Data)" and a button to "Skip Qualifying Session").
+//          with an option to save incomplete lap times and a button to "Skip Qualifying Session").
 // Stage 2: GRAND PRIX (24-driver race classification P1–P24 or DNF + optional finishing time/gap + Fastest Lap,
 //          computing official F1 points for all 24 drivers & 12 teams, FIA Prize Cash, Telemetry RP,
 //          Fan Rating progression, R7/R14 ATR resets, and season transition at Round 22).
@@ -17,17 +18,17 @@ import {
   teamTruePower,
   driverLiveStats,
   startSeason2
-} from '../engine/store.js?v=career2';
+} from '../engine/store.js?v=career3';
 import {
   logQualifying,
   logResult,
   pointsFor,
   driverStandings,
   constructorStandings
-} from '../engine/raceSimulator.js?v=career2';
-import { computeSeason2Preview } from '../engine/aiRdEngine.js?v=career2';
-import { prettyDate, daysBetween } from '../engine/timeEngine.js?v=career2';
-import { topbarHTML, refreshHUD, fmt$ } from './shared.js?v=career2';
+} from '../engine/raceSimulator.js?v=career3';
+import { computeSeason2Preview } from '../engine/aiRdEngine.js?v=career3';
+import { prettyDate, daysBetween } from '../engine/timeEngine.js?v=career3';
+import { topbarHTML, refreshHUD, fmt$ } from './shared.js?v=career3';
 
 function rangeLabel(race) {
   const sat = prettyDate(race.sat), sun = prettyDate(race.sun);
@@ -75,6 +76,9 @@ export function openSeason2TransitionModal(onComplete) {
   const myRank = cStand.findIndex(c => c.team.id === s.teamId) + 1;
   const prizeBonusM = +(Math.max(8.0, 20.0 - (myRank - 1) * 1.0)).toFixed(2);
   const preview = computeSeason2Preview(s);
+  const offers=sponsorsOfTeam(s.teamId,s.sponsorBoard??s.activeSponsors);
+  const pairs=offers.map(passive=>offers.filter(sp=>sp.id!==passive.id));
+  const current=pairs.findIndex(pair=>pair.every(sp=>s.activeSponsors.includes(sp.id)));
 
   const backdrop = document.createElement('div');
   backdrop.id = 's2-modal-backdrop';
@@ -133,6 +137,13 @@ export function openSeason2TransitionModal(onComplete) {
         </tbody>
       </table>
 
+      <div class="cr-box cr-deal">
+        <label for="winter-deal" class="cr-kicker">${year(s)+1} · Choose two sponsors</label>
+        <select id="winter-deal">
+          ${pairs.map((pair,i)=>`<option value="${i}" ${current===i?'selected':''}>${pair.map(sp=>sp.name).join(' + ')}${current===i?' · Renew':''}</option>`).join('')}
+        </select>
+        <p id="winter-terms" aria-live="polite"></p>
+      </div>
       <div class="del-modal-actions">
         <button type="button" class="btn small" id="s2-modal-close">STAY IN ${year(s)} ARCHIVE</button>
         <button type="button" class="btn primary small" id="s2-modal-launch">LAUNCH SEASON ${s.season+1} (${year(s)+1}) · CLAIM +${fmt$(prizeBonusM)} →</button>
@@ -141,10 +152,20 @@ export function openSeason2TransitionModal(onComplete) {
   `;
 
   document.body.appendChild(backdrop);
+  const deal=backdrop.querySelector('#winter-deal');
+  const chosenIds=()=>pairs[Number(deal.value)].map(sp=>sp.id);
+  deal.onchange=()=>{
+    const rates=computeSponsorEconomy(s.teamId,chosenIds(),offers.map(sp=>sp.id));
+    backdrop.querySelector('#winter-terms').textContent=fmt$(rates.signingCashM)+' signing bonus · $'+
+      rates.weeklyIncomeK+'k / week · $'+rates.goalPerRaceK+'k / goal. Includes the third partner’s 35% retainer.';
+    backdrop.querySelector('#s2-modal-launch').textContent='Launch '+(year(s)+1)+' · Prize & signing +'+fmt$(prizeBonusM+rates.signingCashM)+' →';
+  };
+  deal.onchange();
   backdrop.querySelector('#s2-modal-close').onclick = () => backdrop.remove();
   backdrop.querySelector('#s2-modal-launch').onclick = () => {
     const oldSeason=s.season;
     startSeason2(s, {
+      activeSponsors:chosenIds(),
       driverChampion: dChamp ? dChamp.driver.name : '',
       constructorChampion: cChamp ? cChamp.team.name : '',
       playerConstructorPos: myRank,
@@ -245,6 +266,66 @@ export function render(root, forcedRound = null) {
     return html;
   };
 
+  function showOutcome(out,persisted) {
+    const next=nextUnloggedRace(s);
+    const myCars=field.filter(d=>d.team===s.teamId);
+    const mine=r=>r.seat.startsWith(s.teamId+'.');
+    const reports=out.units.reports;
+    const inspected=reports.filter(r=>r.n===race.round&&r.cause);
+    const fines=reports.filter(r=>r.n===race.round&&mine(r)&&r.fee>0);
+    const planned=reports.filter(r=>r.pending&&mine(r));
+    const driver=r=>field.find(d=>d.id===r.driver)?.last||driverById(r.driver,s)?.last||r.driver;
+    const classification=d=>gpPosMap[d.id]===null?'DNF':'P'+gpPosMap[d.id];
+    const net=out.units.playerCharge;
+    const rewards=out.rewards;
+    const recap=(label,value)=>`<div><small>${label}</small><h2>${value}</h2></div>`;
+    root.innerHTML=`${topbarHTML(true)}
+      <main class="cr-wrap cr-outcome">
+        <section class="cr-lead">
+          <div class="cr-kicker">${year(s)} / Round ${race.round} · ${race.gp}</div>
+          <h1 class="page" id="rw-feedback-title" tabindex="-1">${persisted?'Results saved':'Storage full'}</h1>
+          <p role="status">${persisted?
+            'All 24 results recorded. Your championship standings are up to date.':
+            'Results are in this tab only. Export a backup in Settings before you leave.'}</p>
+          <div class="cr-tools">
+            ${next?`<a class="btn primary" id="gp-continue" href="#/hq">Team HQ · Round ${next.round} →</a>`:
+              '<button class="btn primary" id="gp-continue">Review season →</button>'}
+            <button class="btn small" id="gp-edit">Edit results</button>
+            <a class="btn small" href="#/standings">Standings</a>
+          </div>
+          <div class="cr-parts">${myCars.map(d=>recap(d.last,classification(d))).join('')}
+            ${recap('Team points','+'+rewards.playerPointsScored)}
+          </div>
+        </section>
+        <section class="cr-box">
+          <div class="cr-tools"><h2>Weekend accounts</h2><b>Balance ${fmt$(s.cash)}</b></div>
+          <p>Gross rewards ${fmt$(rewards.totalCashM)} · ${rewards.totalRp} RP · Fan rating ${out.fanDelta>=0?'+':''}${out.fanDelta}</p>
+          <p>Sponsor goal ${rewards.sponsorGoalPassed?'met · '+fmt$(rewards.sponsorGoalCashM)+' included in rewards':'missed'}</p>
+          ${fines.flatMap(r=>r.excessParts.map(e=>`<div class="cr-event"><b>${driver(r)} · ${e.code} #${e.number}</b>
+            <span>Excess part · −${fmt$(e.cost)} · Reference grid drop of ${e.places} places</span></div>`)).join('')}
+          <p class="cr-gold">${net>0?'Budget charge −'+fmt$(net):net<0?'Parts refund +'+fmt$(-net):'No additional parts charge'}${existingRace?' after recalculation':''}.</p>
+        </section>
+        <section class="cr-box">
+          <div class="cr-tools"><h2>Simulated inspection</h2><a class="btn small" href="#/garage">Power units →</a></div>
+          ${inspected.map(r=>`<div class="cr-event"><b>${driver(r)} · ${causes[r.cause]}</b><span>${r.damageNote||'No additional damage'}</span></div>`).join('')||'<p>No retirements. Mileage wear recorded.</p>'}
+          ${planned.map(r=>`<div class="cr-event"><b>R${r.n} · ${driver(r)}</b><span>Planned · ${r.installed.join(', ')} · ${r.fee?'Projected charge '+fmt$(r.fee):'Within allocation'}</span></div>`).join('')}
+        </section>
+        ${out.driverShifts.length||out.atrResetTable?`<details class="cr-box"><summary>Driver form &amp; development</summary>
+          ${out.atrResetTable?'<p>Wind tunnel allowances updated from constructor standings.</p>':''}
+          ${out.driverShifts.map(sh=>`<div class="cr-event"><b>${sh.driver.last}</b>${sh.reason}</div>`).join('')}
+        </details>`:''}
+      </main>`;
+    root.querySelector('#gp-edit').onclick=()=>{render(root,race.round);window.scrollTo(0,0);};
+    if(!next)root.querySelector('#gp-continue').onclick=()=>openSeason2TransitionModal(()=>{location.hash='#/history';});
+    root.querySelector('#rw-feedback-title').focus({preventScroll:true});
+    window.scrollTo(0,0);
+  }
+
+  function focusMessage(){
+    const banner=root.querySelector('#rw-error,#rw-feedback-title');
+    if(banner)banner.scrollIntoView({block:'center'});
+  }
+
   const draw = () => {
     const mapSrc = race.map || TRACK_MAPS[race.round] || null;
     const dist = (laps * race.lapKm).toFixed(1);
@@ -305,13 +386,19 @@ export function render(root, forcedRound = null) {
       return;
     }
 
-    const drops=garage(s,existingRace?race.round:race.round-1).drops[race.round]||{};
+    const allocation=garage(s,existingRace?race.round:race.round-1);
+    const drops=allocation.drops[race.round]||{};
     const order=startingGrid(qSaved?.order||[],drops);
-    const notices=Object.entries(drops).map(([id,n])=>{
-      const i=order.indexOf(id);
-      return (driverById(id,s)?.name||id)+' · '+(n>15?'back of grid':n+' places')+(i<0?'':' → P'+(i+1));
+    const notices=allocation.reports.filter(r=>r.n===race.round&&r.fee).map(r=>{
+      const id=r.driver, i=order.indexOf(id);
+      const ref=r.penalty>15?'back of grid':r.penalty+' places';
+      const place=i<0?ref:'P'+(qSaved.order.indexOf(id)+1)+' → P'+(i+1)+' ('+ref+')';
+      return `<div class="cr-event"><b>${driverById(id,s)?.last||id} · ${place}</b>
+        <span>${r.excessParts.map(e=>e.code+' #'+e.number).join(', ')} · ${r.pending?'Projected':'Charged'} ${fmt$(r.fee)}</span></div>`;
     });
     const reviewed=scanned[sessionStage];
+    const importReminder=reviewed.size&&reviewed.size<field.length?
+      `<p class="cr-partial">${reviewed.size} imported · ${field.length-reviewed.size} from the form. Check the order above. Saving uses all 24 positions. No further screenshots needed.</p>`:'';
     // Order rows for display
     const qualiRows = [...field].sort((a, b) => (qualiPosMap[a.id] || 99) - (qualiPosMap[b.id] || 99));
     const gpRows = [...field].sort((a, b) => {
@@ -335,7 +422,7 @@ export function render(root, forcedRound = null) {
           <span class="mchip"><b>${rangeLabel(race)}</b></span>
           <span class="mchip">Lap <b>${race.lapKm.toFixed(3)}</b> km</span>
           <span class="mchip"><b id="chip-laps">${laps}</b> laps · <b id="chip-dist">${dist}</b> km</span>
-          <span class="mchip">Qualifying: <b>${qSaved ? (qSaved.skipped ? 'Skipped' : qSaved.gridOnly ? '24-Car Grid Logged (No Times)' : '24-Car Grid & Lap Times Logged') : 'Pending'}</b></span>
+          <span class="mchip">Qualifying: <b>${qSaved ? (qSaved.skipped ? 'Skipped' : qSaved.gridOnly ? 'Grid saved · '+Object.values(qSaved.times||{}).filter(Boolean).length+' lap times' : '24-Car Grid & Lap Times Logged') : 'Pending'}</b></span>
         </div>
       </div>
 
@@ -381,18 +468,20 @@ export function render(root, forcedRound = null) {
         ` : ''}
 
         ${validationErr ? `
-          <div class="banner red" style="margin-bottom:16px">
+          <div class="banner red" role="alert" id="rw-error" style="margin-bottom:16px">
             <div class="bt">Classification Check</div>
             <div class="bs">${validationErr}</div>
           </div>
         ` : ''}
 
         <section class="cr-box cr-tools">
-          <div><b>Import standings</b><p>Choose up to 8 overlapping landscape shots. Review matches before applying. Images stay on this device.</p>
-          ${reviewed.size?`<p class="cr-gold">${reviewed.size} of 24 imported. ${reviewed.size<24?'Check amber positions manually before saving.':'Check the draft before saving.'}</p>`:''}</div>
+          <div><b>Import standings</b><p>One screenshot is enough. Add up to eight landscape shots or fill in the rest by hand. Images stay on this device.</p>
+          ${reviewed.size?`<p class="cr-gold">${reviewed.size} of 24 imported. ${reviewed.size<24?'Review amber positions before saving.':'Check the draft before saving.'}</p>`:''}</div>
           <label class="btn small">Choose screenshots<input class="cr-file" type="file" multiple accept="image/jpeg,image/png,image/webp" id="cr-import"></label>
           <a href="#/garage" class="btn small">Power units</a>
-          ${notices.length?`<p class="cr-gold">Suggested grid · ${notices.join(' / ')}. Apply manually if possible. Race results stay as entered.</p>`:''}
+          ${notices.length?`<div class="cr-reference"><b class="cr-gold">Grid reference only · excess parts</b>
+            ${notices.join('')}
+            <p>Keep the real Monoposto qualifying and finishing positions, even P1. Only the budget charge applies when the race is logged.</p></div>`:''}
         </section>
         ${sessionStage === 'qualifying' ? `
           <div class="rw-quali-wrap">
@@ -400,7 +489,7 @@ export function render(root, forcedRound = null) {
               <div>
                 <h2 style="margin:0 0 4px">SATURDAY QUALIFYING SESSION — 24-DRIVER STARTING GRID</h2>
                 <div style="color:var(--dim);font-size:.88rem;line-height:1.5">
-                  Log the starting grid positions (<b>P1–P24</b>) and qualifying lap times for all 24 drivers. If you ran Qualifying without recording lap times, toggle <b>Grid Positions Only</b> below; or click <b>Skip Qualifying Session</b> to jump straight to the Grand Prix.
+                  Check the real qualifying order. Importing a partial screenshot lets you save the grid with just the lap times you have.
                 </div>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -412,7 +501,7 @@ export function render(root, forcedRound = null) {
             <div class="lapsrow" style="margin-bottom:16px;justify-content:space-between">
               <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:.92rem;color:#fff">
                 <input type="checkbox" id="quali-gridonly-chk" ${qualiGridOnly ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--red)">
-                <span><b>Log Grid Positions Only (No Qualifying Lap Time Data Recorded)</b> — Make lap times optional while still recording the 24-car starting grid</span>
+                <span><b>Allow missing lap times</b> — Keep the times you have and save all 24 positions</span>
               </label>
               <button type="button" class="btn small" id="quali-skip-top-btn" style="border-color:var(--gold);color:var(--gold)">SKIP QUALIFYING SESSION → GO TO GRAND PRIX</button>
             </div>
@@ -463,12 +552,13 @@ export function render(root, forcedRound = null) {
               </table>
             </div>
 
+            ${importReminder}
             <div class="btnrow" style="justify-content:space-between;margin-top:18px">
               <button type="button" class="btn" id="quali-skip-btn" style="border-color:var(--gold);color:var(--gold)">
                 SKIP QUALIFYING SESSION → GO TO GRAND PRIX
               </button>
               <button type="button" class="btn primary" id="quali-save-btn">
-                SAVE QUALIFYING SESSION &amp; PROCEED TO GRAND PRIX →
+                SAVE GRID &amp; CONTINUE TO RACE →
               </button>
             </div>
           </div>
@@ -478,7 +568,8 @@ export function render(root, forcedRound = null) {
               <div>
                 <h2 style="margin:0 0 4px">SUNDAY GRAND PRIX — FULL 24-DRIVER RACE CLASSIFICATION</h2>
                 <div style="color:var(--dim);font-size:.88rem;line-height:1.5">
-                  Select a DNF cause to simulate an inspection. Assign finishing positions (<b>P1–P24</b> or <b>DNF</b>) for all 24 drivers. Finishing times / gaps are optional. Official F1 points (<b>25-18-15-12-10-8-6-4-2-1</b> + <b>+1 Fastest Lap</b> if inside Top 10) update both Championships automatically.
+                  Use the finishing order from Monoposto. For a retirement, choose DNF and the closest cause. Choose Unknown if unsure. Times and gaps are optional.
+                  <br><b>Weekend sponsor goal</b> · One car in the top ${sponsorTarget(Math.floor(existingRace?.power?.[s.teamId]??teamTruePower(s.teamId,s)))}.
                 </div>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -536,6 +627,7 @@ export function render(root, forcedRound = null) {
                           <select class="rw-gp-pos" data-gp-pos="${d.id}" style="width:82px;padding:6px 8px;font-family:'F1DisplayBold',sans-serif;${curPos === null ? 'color:#ff7a6e;border-color:#ff7a6e' : ''}">
                             ${posSelectOptions(curPos, true)}
                           </select>
+                          ${curPos===null?`<select aria-label="Cause for ${d.name}" class="cr-cause" data-cause="${d.id}">${Object.entries(causes).map(([key,label])=>`<option value="${key}" ${incidents[d.id]===key?'selected':''}>${label}</option>`).join('')}</select>`:''}
                         </td>
                         <td>
                           <div style="display:inline-flex;gap:4px">
@@ -556,7 +648,6 @@ export function render(root, forcedRound = null) {
                           <button type="button" class="btn small ${isFl ? 'primary' : ''}" data-gp-fl="${d.id}" style="padding:4px 8px;font-size:.68rem">${isFl ? '★ FL' : 'FL'}</button>
                         </td>
                         <td>
-                          ${curPos===null?`<select aria-label="Cause for ${d.name}" class="cr-cause" data-cause="${d.id}">${Object.entries(causes).map(([key,label])=>`<option value="${key}" ${incidents[d.id]===key?'selected':''}>${label}</option>`).join('')}</select>`:''}
                           <input type="text" class="rw-gp-gap"  data-gp-gap="${d.id}" placeholder="${curPos === 1 ? 'Winner time (opt)' : curPos === null ? 'DNF reason (opt)' : '+Gap (optional)'}" style="width:170px;padding:7px 10px;font-variant-numeric:tabular-nums">
                         </td>
                       </tr>
@@ -566,9 +657,10 @@ export function render(root, forcedRound = null) {
               </table>
             </div>
 
+            ${importReminder}
             <div class="btnrow" style="justify-content:space-between;align-items:center;margin-top:18px">
               <button type="button" class="btn small" id="gp-back-quali-btn">← BACK TO QUALIFYING SESSION</button>
-              <button type="button" class="btn primary" id="gp-save-btn">LOG GRAND PRIX RESULTS (ALL 24 DRIVERS) →</button>
+              <button type="button" class="btn primary" id="gp-save-btn">${existingRace?'SAVE CORRECTIONS':'SAVE ALL 24 RESULTS'} →</button>
             </div>
           </div>
         `}
@@ -602,11 +694,13 @@ export function render(root, forcedRound = null) {
           if(q && row.time)qualiTimeMap[row.id]=row.time;
         }
         validationErr='';
+        if(q&&field.some(d=>!qualiTimeMap[d.id]))qualiGridOnly=true;
         feedbackBanner=null;
         draw();
       });
     };
     if (feedbackBanner) root.querySelector('#rw-feedback-title').textContent = feedbackBanner.title;
+    if(validationErr)focusMessage();
 
     // Track map retry fallback
     const mapImg = document.getElementById('rw-track-map');
@@ -740,6 +834,7 @@ export function render(root, forcedRound = null) {
       };
       sessionStage = 'gp';
       draw();
+      focusMessage();
     };
 
     const skipBtn1 = document.getElementById('quali-skip-top-btn');
@@ -761,21 +856,19 @@ export function render(root, forcedRound = null) {
           }
           seenPos.add(p);
           if (!qualiGridOnly && !qualiTimeMap[d.id]) {
-            validationErr = `Missing Qualifying lap time for #${d.no} ${d.name}. Enter a lap time, click "Pre-Fill Sample Lap Times", or check "Log Grid Positions Only (No Qualifying Lap Time Data Recorded)".`;
+            validationErr = `Missing Qualifying lap time for #${d.no} ${d.name}. Enter a lap time, click "Pre-Fill Sample Lap Times", or check "Allow missing lap times".`;
             draw();
             return;
           }
         }
 
-        if(scanned.qualifying.size&&scanned.qualifying.size<field.length&&
-          !confirm('Only '+scanned.qualifying.size+' drivers were imported. Have you checked the remaining grid positions?'))return;
         const orderedIds = [...field]
           .sort((a, b) => qualiPosMap[a.id] - qualiPosMap[b.id])
           .map(d => d.id);
 
         logQualifying(s, race.round, {
           skipped: false,
-          gridOnly: qualiGridOnly,
+          gridOnly: qualiGridOnly&&field.some(d=>!qualiTimeMap[d.id]),
           order: orderedIds,
           times: qualiTimeMap
         });
@@ -792,6 +885,7 @@ export function render(root, forcedRound = null) {
         };
         sessionStage = 'gp';
         draw();
+        focusMessage();
       };
     }
   }
@@ -866,6 +960,7 @@ export function render(root, forcedRound = null) {
         }
         gpPosMap[drvId] = newPos;
         draw();
+        if(newPos===null)root.querySelector(`[data-cause="${drvId}"]`)?.scrollIntoView({block:'center',inline:'nearest'});
       };
     });
 
@@ -907,12 +1002,12 @@ export function render(root, forcedRound = null) {
     if (saveGpBtn) {
       saveGpBtn.onclick = () => {
         captureGpInputs();
-        if(scanned.gp.size&&scanned.gp.size<field.length&&!confirm('Only '+scanned.gp.size+' drivers were imported. Have you checked the remaining positions and DNFs?'))return;
+
         const usedPositions = new Set();
         for (const d of field) {
           const p = gpPosMap[d.id];
           if (p !== null) {
-            if (p < 1 || p > 24 || usedPositions.has(p)) {
+            if (!Number.isInteger(p) || p < 1 || p > 24 || usedPositions.has(p)) {
               validationErr = `Duplicate finishing position P${p} detected. Each classified finisher must have a unique position (or DNF).`;
               draw();
               return;
@@ -921,43 +1016,13 @@ export function render(root, forcedRound = null) {
           }
         }
 
+        if(saveGpBtn.disabled)return;
+        saveGpBtn.disabled=true;
         const out = logResult(s, race.round, { ...gpPosMap }, conditions, laps, {
           incidents, gaps: { ...gpGapMap },
           fastestLap: fastestLapId
         });
-        save();
-        refreshHUD();
-        validationErr = '';
-
-        const [myD1, myD2] = field.filter(d=>d.team===s.teamId);
-        const p1Str = myD1 ? (gpPosMap[myD1.id] ? `P${gpPosMap[myD1.id]}` : 'DNF') : '—';
-        const p2Str = myD2 ? (gpPosMap[myD2.id] ? `P${gpPosMap[myD2.id]}` : 'DNF') : '—';
-        const fanSign = out.fanDelta >= 0 ? `+${out.fanDelta}` : `${out.fanDelta}`;
-        const shiftText = out.driverShifts?.length
-          ? `<br><b>Driver Form/Risk Shifts (${out.driverShifts.length}):</b> ${out.driverShifts.map(sh => `${sh.driver.last} (${sh.reason})`).join(' · ')}`
-          : '';
-        const atrText = out.atrResetTable
-          ? `<br><b style="color:var(--gold)">★ FIA ATR Wind Tunnel Reset Applied (Round ${race.round}):</b> All 12 constructors' wind-tunnel multipliers updated based on live Constructors' Standings.`
-          : '';
-        const inspection=out.units.reports.filter(r=>r.n===race.round&&r.cause).map(r=>
-          (driverById(r.driver,s)?.last||r.driver)+' · '+causes[r.cause]+' · '+(r.damageNote||'no additional damage'));
-        const service=out.units.reports.filter(r=>r.pending&&r.seat.startsWith(s.teamId+'.')).map(r=>
-          (driverById(r.driver,s)?.last||r.driver)+' · '+r.installed.join(', ')+(r.penalty?' · '+(r.penalty>15?'back of grid':r.penalty+' places')+' · '+fmt$(r.fee):''));
-        const nextR = nextUnloggedRace(s);
-
-        feedbackBanner = {
-          title: `Round ${race.round} ${race.gp} Logged — +${fmt$(out.cashGainedM)} Prize Purse · +${out.rpGained} Telemetry RP · Fan Rating ${fanSign}`,
-          body: `${myD1 ? myD1.last : 'Car #1'}: <b>${p1Str}</b> · ${myD2 ? myD2.last : 'Car #2'}: <b>${p2Str}</b> · Team Points Scored: <b>+${out.rewards.playerPointsScored} PTS</b> · Sponsor Goal: <b>${out.rewards.sponsorGoalPassed ? `PASSED (+${fmt$(out.rewards.sponsorGoalCashM)})` : 'Missed'}</b>${shiftText}${atrText}
-            ${inspection.length?'<br><b>Simulated inspection</b><br>'+inspection.join('<br>'):''}
-            ${service.length?'<br><b>Next weekend</b><br>'+service.join('<br>'):''}
-            <br><a href="#/garage">Inspect power units →</a>`,
-          nextCta: nextR ? `RETURN TO TEAM HQ & ADVANCE CALENDAR TO ROUND ${nextR.round} (${nextR.gp.toUpperCase()}) →` : ''
-        };
-
-        draw();
-        if (!nextR && !existingRace) {
-          openSeason2TransitionModal(() => {location.hash='#/history';});
-        }
+        showOutcome(out,save());
       };
     }
   }

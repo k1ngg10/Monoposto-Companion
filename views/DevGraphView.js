@@ -2,8 +2,8 @@
 // Displays the vertical white baseline marker at Car Power 4.00 (or Season-2 Minimum Baseline),
 // each team's Season-Start Baseline segment, and their In-Season R&D Gain segment.
 import { teamsFor, driversOfTeam } from '../data/teamsAndDrivers.js?v=grid1';
-import { getState, truePower, teamTruePower, teamSeasonStartPower, driverLiveStats } from '../engine/store.js?v=career2';
-import { topbarHTML } from './shared.js?v=career2';
+import { getState, truePower, teamTruePower, teamSeasonStartPower, driverLiveStats } from '../engine/store.js?v=career3';
+import { topbarHTML } from './shared.js?v=career3';
 
 export const BASELINE_PCT = 38;
 

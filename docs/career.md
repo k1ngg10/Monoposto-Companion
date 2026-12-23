@@ -2,22 +2,53 @@
 
 The companion runs the championship in your browser. Race in Monoposto, record the results here and use the **Matrix** to update the game's 1–10 sliders. The app cannot read telemetry, change the game or move a car on the grid. Use Settings to export a backup before moving devices or clearing site data.
 
-## From screenshot to result
+## Choose two of three sponsors
 
-1. Reach qualifying in **Team HQ**, then open **Race Control**.
-2. In the corresponding session, choose up to eight full-width landscape screenshots of the dark Monoposto results table. Keep the position and driver columns visible. Scroll down between screenshots, keeping a row or two in common.
-3. Compare each original strip with the proposed driver and place. The reader uses the current roster and can miss different fonts, crops, names or times. Resolve conflicts manually. Identical overlapping reads appear once.
-4. **Apply to draft** fills the form. Check every remaining position, including any default positions, before logging. For qualifying, enter any missing lap times or use grid-only mode. For a race, check retirements and enter optional gaps or fastest lap separately.
+Each constructor gets the same three financial profiles. Your two active partners pay their full terms and share one race target. The third pays a 35% retainer on signing and weekly cash, with no race bonus. All figures below are simulated.
 
-Matching happens on your device. The save contains the logged values. No screenshots are stored in the save or sent to a service.
+| Offer | At signing | Each Monday | Per successful GP |
+| --- | ---: | ---: | ---: |
+| Upfront | $6.40M | $170k | $190k |
+| Balanced | $3.85M | $210k | $245k |
+| Weekly | $1.55M | $310k | $140k |
 
-## When a car retires
+Pick **Upfront + Balanced** to start development early. **Balanced + Weekly** pays the most each week. **Upfront + Weekly** gives the most guaranteed cash over the whole season if you miss race targets. With 41 Mondays and 11 successful races, all three pairs pay about $35.6M before management and facility bonuses.
 
-Choose **DNF** beside that driver and describe what happened. Use **Unknown** if the game gave you no clue. A crash may leave the power unit intact. Heavy impacts have a higher chance of damage. A mechanical or electrical stop takes one related unit out of service. **Other / no damage** counts normal running wear for a shortened weekend.
+One car needs to finish in the top five at car power 6–10, top ten at power 5 or top fourteen at power 1–4. See **Sponsors & Staff** for the current target. At the end of round 22, you can renew or change the pair. The next signing payment arrives once when you launch the new season.
 
-The inspection is simulated from the incident, existing wear and a repeatable draw. Reopening the page does not reroll it. A correction to an earlier incident recalculates later wear and charges. Completed research decisions stay in place.
+Existing saves retain both signed brands and the cash already earned. The new terms apply to future payments. If an earlier contract used a brand outside the current three, it replaces an inactive offer so you can keep it.
 
-Open **Power Units** and choose a constructor and car. Each seat has its own pool even when the driver changes. The counter includes planned installations. Auto retains a usable unit or tries a spare before installing a fresh unit. Make an alternative selection on your own cars before logging the next race. Charges settle on logging.
+## Save one screenshot and finish by hand
+
+1. Reach the weekend in **Team HQ**. In **Race Control**, pick Qualifying or Grand Prix and choose a full-width landscape standings screenshot.
+2. Compare each image strip with the proposed driver and place. Correct any misreads, then select **Apply to draft**. You can use up to eight overlapping screenshots at once. Identical matches appear once.
+3. If only P1–P8 are visible, check P9–P24 in the form. Those positions start from the current order and have amber markings. Adjust positions with the dropdowns or arrows. In qualifying, **Allow missing lap times** keeps the times you have. In Grand Prix, review any DNFs and enter optional gaps or fastest lap yourself.
+4. Choose **Save grid & continue to race** or **Save all 24 results**. One screenshot is enough. After a GP, the **Results saved** screen shows rewards, charges and inspections. Choose **Team HQ** to advance the calendar, **Edit results** for corrections or **Review season** after the finale.
+
+The reader runs on this device. It can miss different fonts, crops, names and times. The championship stores the values you save. Images stay out of the save and are never uploaded.
+
+## What broke in a DNF?
+
+Choose **DNF** and the closest cause next to the driver's position. Choose **Unknown** if the game gives you no clue. You report the incident. The companion simulates damage without access to Monoposto telemetry.
+
+| DNF cause | Chance of damage | Possible outcome |
+| --- | ---: | --- |
+| Unknown | 32% | Up to three parts, with a broad range of possible faults |
+| Crash | 37% | Up to three parts, weighted toward the exhaust |
+| Heavy impact | 88% | If damaged, the first part is unusable and two or three parts can be hit |
+| Mechanical stop | 100% | One to three parts, weighted toward the engine and turbo |
+| Electrical stop | 100% | One to three of the MGU-K, energy store and control electronics |
+| Other / no damage | 0% | Mileage wear only |
+
+A heavily worn part has a greater chance of being hit. The same part cannot be the primary fault on consecutive damaging incidents for that seat. Recently affected parts get lower odds, and a single incident cannot hit a part twice. The same save, round, seat and incident history reproduce the same inspection. Reloading does not reroll it. Races logged before multi-part inspections retain their original damage model.
+
+The report lists every affected unit. Some only gain wear. At 100% wear the unit is unusable. **Power Units** shows each seat's pool, which stays with that seat through driver changes. Auto keeps a usable unit or reuses a spare before opening a fresh one. You can change the plan for your own cars until you record the next GP.
+
+## Grid reference and budget charges
+
+**Enter your actual qualifying and finishing positions, even P1.** The grid shown under **Grid reference only** illustrates what a sporting penalty would do. Monoposto keeps its own starting grid. The companion never changes your lap time, finishing place or championship points to enforce a component penalty.
+
+Only fitting an **extra new unit beyond that seat's allowance** costs money. Damaging three parts does not automatically mean three charges. The plan shows projected costs before a race. Saving that GP deducts the fees from the constructor budget and itemizes them in **Weekend accounts**. Editing a race applies only the difference, including refunds if a correction removes an excess installation.
 
 | Component | 2026 per seat | Later seasons | Simulated cost per excess unit |
 | --- | ---: | ---: | ---: |
@@ -28,7 +59,9 @@ Open **Power Units** and choose a constructor and car. Each seat has its own poo
 | Control electronics | 3 | 2 | $0.20M |
 | Exhaust set | 4 | 3 | $0.12M |
 
-The [Formula 1 allocation and penalty guide](https://www.formula1.com/en/latest/article/the-beginners-guide-to-f1-power-unit-penalties.2TSy7BFgEvdNLojGLWS3F1) informs the grid advice. The first excess unit of each type costs ten places and later ones five. More than fifteen accumulated at one event sends a car to the back. Race Control shows a suggested starting position after qualifying. Keep the actual race result. The costs above are a separate companion rule so that replacements matter even when the game cannot apply grid penalties.
+The [Formula 1 allocation and penalty guide](https://www.formula1.com/en/latest/article/the-beginners-guide-to-f1-power-unit-penalties.2TSy7BFgEvdNLojGLWS3F1) informs the reference grid. The first excess unit of each type adds ten places and later ones five. More than fifteen places at one event sends the car to the back. The dollar amounts are a companion rule.
+
+**Example** — You qualify P1 in 2026 and fit your fifth engine and fifth turbo. The reference grid shows a back-of-grid start. Keep P1 in qualifying, run the race normally and record your real finish. Your team pays $0.60M + $0.28M = **$0.88M** once. Reusing those parts later is free.
 
 ## Following development
 

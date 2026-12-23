@@ -1,28 +1,28 @@
 // CHAMPIONSHIP CREATION — one scrolling desktop/mobile page:
 // Step 1: 12-team slider card.
 // Step 2: Power Unit lock-in card (deducts Works In-House Cap Allocation or Customer Engine Contract from Day 1 Signing Cash).
-// Step 3: Owner Background, 4 Sponsor cards (with inverse Upfront Base vs Weekly Cashflow trade-offs & high-contrast logo wells),
+// Step 3: Owner Background, 3 Sponsor cards (with inverse Upfront Base vs Weekly Cashflow trade-offs & high-contrast logo wells),
 //         and the 3 F1 My Team Starting Baseline Toggles (Facilities, Car Development, Cash Reserves).
-import { defaultGrid } from '../engine/grid.js?v=career2';
-import { gridStrip, openGridEditor } from './GridEditor.js?v=career2';
+import { defaultGrid } from '../engine/grid.js?v=career3';
+import { gridStrip, openGridEditor } from './GridEditor.js?v=career3';
 import { teamsFor, teamById, tierOf, ENTRY_TIERS, driversOfTeam, logoOf } from '../data/teamsAndDrivers.js?v=grid1';
 import {
   PU_SUPPLIERS,
   puById,
   puContractCost,
   OWNER_BACKGROUNDS,
-  sponsorsOfTeam,
+  sponsorsOfTeam, sponsorTarget, sponsorPair,
   sponsorBreakdown,
   computeSponsorEconomy
-} from '../data/sponsorsAndEngines.js?v=grid1';
+} from '../data/sponsorsAndEngines.js?v=career3';
 import { STARTER_DEV_PRESETS } from '../data/partsCatalog.js?v=20261022m';
 import {
   newSave,
   FACILITY_BASELINE_PRESETS,
   CASH_RESERVE_PRESETS
-} from '../engine/store.js?v=career2';
+} from '../engine/store.js?v=career3';
 import { applyTheme } from '../engine/themeEngine.js?v=grid1';
-import { fmt$ } from './shared.js?v=career2';
+import { fmt$ } from './shared.js?v=career3';
 
 let draft, order;
 const CUSTOMER_PUS = PU_SUPPLIERS.filter(p => p.id !== 'porsche');
@@ -305,7 +305,7 @@ function draw() {
     <section class="wz-section" id="wz-sec-details">
       <div class="wz-secnum">STEP 3</div>
       <h2 class="wz-sec">FINAL DETAILS &amp; STARTING BASELINES</h2>
-      <p class="wz-secsub">Select your owner background, pick 2 active sponsors (choose between High Day 1 Base vs. High Weekly Cashflow), and set your starting facility, car development, and cash reserve baselines.</p>
+      <p class="wz-secsub">Select your owner background, pick two of three sponsors, and set your starting facility, car development, and cash reserve baselines.</p>
       <div class="wz-lockwrap ${detailsUnlocked ? '' : 'locked'}">
         <div class="wz-deth">OWNER BACKGROUND</div>
         <div class="pickgrid">${OWNER_BACKGROUNDS.map(b => `
@@ -313,12 +313,13 @@ function draw() {
             <div class="pt">${b.name}</div><div class="ps">${b.perk}</div></button>`).join('')}
         </div>
 
-        <div class="wz-deth" style="margin-top:24px">${team ? `${team.name.toUpperCase()} SPONSORS — PICK 2 PRIMARY OF ${board.length} · DAY 1 SIGNING +${fmt$(signingCash)} · WEEKLY +$${spEcon.weeklyIncomeK}k/WK` : 'TEAM SPONSORS'}</div>
+        <div class="wz-deth" style="margin-top:24px">SPONSORS · ${W.sponsors.length} / 2 ACTIVE</div>
+        <p class="wz-secsub">Choose two full contracts. The third sponsor pays 35% of signing and weekly cash with no race bonus. ${W.sponsors.length===2?'Deselect an active partner to swap.':''}</p>
         <div class="pickgrid wz-spgrid">${board.map(sp => {
           const bd = sponsorBreakdown(sp);
           const isPicked = W.sponsors.includes(sp.id);
           return `
-          <button class="pick wz-sp-card ${isPicked ? 'on' : ''}" data-sp="${sp.id}">
+          <button class="pick wz-sp-card ${isPicked ? 'on' : ''}" data-sp="${sp.id}" aria-pressed="${isPicked}" ${!isPicked&&W.sponsors.length===2?'disabled':''}>
             <div class="wz-sp-well" style="background:${sp.logoBg || '#ffffff'}">
               ${sp.logo ? `<img class="wz-sp-logo" src="${sp.logo}" alt="${sp.name}" referrerpolicy="no-referrer">` : `<span class="wz-sp-word">${sp.name}</span>`}
             </div>
@@ -326,17 +327,22 @@ function draw() {
               <div class="pt">${sp.name}</div>
               <span class="wz-sp-strat">${sp.strategyTag || sp.role}</span>
             </div>
-            <div class="ps">${sp.role} · ${sp.objectiveType}</div>
+            <div class="ps">${isPicked?'✓ Active partner':W.sponsors.length===2?'35% retainer · full terms below':sp.role}</div>
             <div class="wz-sp-breakdown">
               <div><span>Day 1 Signing Base</span><b>+${bd.signingText}</b></div>
-              <div><span>Weekly Base (38 wks)</span><b class="weekly">${bd.weeklyText}</b></div>
+              <div><span>Weekly base</span><b class="weekly">${bd.weeklyText}</b></div>
               <div><span>Race Goal Bonus</span><b class="gold">${bd.goalText}</b></div>
             </div>
-            <div class="ps wz-sp-goal"><b style="color:#fff">Objective:</b> ${sp.objective || 'Score points at the Grand Prix'}</div>
+            <div class="ps wz-sp-goal">${sp.pitch}</div>
           </button>`;
         }).join('')}
         </div>
 
+        ${team?`<section class="cr-box cr-deal" aria-live="polite">
+          <div class="cr-kicker">${W.sponsors.length===2?'Your contracts':'Preview'} · ${sponsorPair(team.id,W.sponsors).map(id=>board.find(sp=>sp.id===id).name).join(' + ')}</div>
+          <div class="cr-tools"><b>${fmt$(signingCash)} at signing</b><b>$${spEcon.weeklyIncomeK}k / week</b><b>$${spEcon.goalPerRaceK}k / goal</b></div>
+          <p>One car must finish P${sponsorTarget(Math.floor(startTruePower))} or better for both bonuses. The target changes with car power. Choose again each winter.</p>
+        </section>`:''}
         <div class="wz-deth" style="margin-top:26px">1. STARTING FACILITY INVESTMENT</div>
         <div class="pickgrid">${Object.values(FACILITY_BASELINE_PRESETS).map(fp => `
           <button class="pick ${W.facilityBaseline === fp.id ? 'on' : ''}" data-facbase="${fp.id}">

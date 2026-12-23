@@ -10,8 +10,8 @@ import {
   maxResearchSlots,
   maxManufactureSlots
 } from '../data/facilitiesCatalog.js?v=20261218a';
-import { addDays } from './timeEngine.js?v=career2';
-import { log, driverPriorityStatus } from './store.js?v=career2';
+import { addDays } from './timeEngine.js?v=career3';
+import { log, driverPriorityStatus } from './store.js?v=career3';
 
 export function debutRound(isoDate) {
   const race = CALENDAR.find(r => r.sun >= isoDate);

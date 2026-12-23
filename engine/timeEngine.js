@@ -5,7 +5,7 @@
 // and race-weekend arrivals.
 import { CALENDAR, nextRace, nextUnloggedRace } from '../data/calendar2026.js?v=20261022m';
 import { teamById } from '../data/teamsAndDrivers.js?v=grid1';
-import { computeSponsorEconomy } from '../data/sponsorsAndEngines.js?v=grid1';
+import { computeSponsorEconomy, SPONSOR_WEEKS } from '../data/sponsorsAndEngines.js?v=career3';
 import {
   facilityNodeById,
   hasFacilityNode,
@@ -13,9 +13,9 @@ import {
   syncLegacyFacilities,
   facilityEconomyStats
 } from '../data/facilitiesCatalog.js?v=20261218a';
-import { resolveResearch, resolveManufacture } from './rdEngine.js?v=career2';
-import { ensureAiState, tickAiTeamsRd, isRegAdaptationUnlocked, REG_FOCUS_MODES } from './aiRdEngine.js?v=career2';
-import { log, save } from './store.js?v=career2';
+import { resolveResearch, resolveManufacture } from './rdEngine.js?v=career3';
+import { ensureAiState, tickAiTeamsRd, isRegAdaptationUnlocked, REG_FOCUS_MODES } from './aiRdEngine.js?v=career3';
+import { log, save } from './store.js?v=career3';
 
 // --- date helpers ------------------------------------------------------------
 export const DAY = 86400000;
@@ -32,7 +32,7 @@ export function prettyDate(iso) {
   return `${day}${suf} ${MONTHS[d.getUTCMonth()]}`;
 }
 
-export const SEASON_WEEKS = 38;
+export const SEASON_WEEKS = SPONSOR_WEEKS;
 
 // --- race weekend gate -------------------------------------------------------
 // Prevents the calendar from ever skipping past an unlogged Grand Prix weekend.
@@ -63,7 +63,7 @@ export function canAdvanceCalendar(state) {
 export function weeklyTick(state) {
   ensureAiState(state);
   const facStats = facilityEconomyStats(state);
-  const spEcon = computeSponsorEconomy(state.teamId, state.activeSponsors);
+  const spEcon = computeSponsorEconomy(state.teamId, state.activeSponsors, state.sponsorBoard);
   const sponsorWk = spEcon.weeklyIncomeM; // Active sponsors pay 100% weekly + 35% passive board retainer
   const fanMerchM = +((Math.max(1, state.fanRating || 12) * 0.01)).toFixed(3); // +$10k × Fan Rating weekly merchandise revenue
   let income = sponsorWk + facStats.commercialWkM + fanMerchM;

@@ -1,23 +1,31 @@
-import {renderGarage,renderHistory} from './views/CareerView.js';
+import {renderGarage,renderHistory} from './views/CareerView.js?v=career3';
 // Entry point + hash router. No save → championship creation; save → Matrix.
-import { hasSave, getState, wipe, recoveryJSON, exportJSON, importJSON } from './engine/store.js?v=career2';
+import { hasSave, getState, wipe, recoveryJSON, exportJSON, importJSON } from './engine/store.js?v=career3';
 import { applyTheme } from './engine/themeEngine.js?v=grid1';
-import { openDeleteConfirmModal } from './views/shared.js?v=career2';
-import { render as StartWizard } from './views/StartWizardView.js?v=career2';
-import { render as ChampionshipMatrix } from './views/ChampionshipMatrixView.js?v=career2';
-import { render as HQ, stop as stopClock } from './views/HqDashboardView.js?v=career2';
-import { render as RaceWeekend } from './views/RaceWeekendView.js?v=career2';
-import { render as ResearchDev } from './views/ResearchDevView.js?v=career2';
-import { render as Facilities } from './views/FacilitiesView.js?v=career2';
-import { render as Standings } from './views/StandingsView.js?v=career2';
-import { render as DevGraph } from './views/DevGraphView.js?v=career2';
-import { render as SponsorsStaff } from './views/SponsorsStaffView.js?v=career2';
-import { render as DriverMarket } from './views/DriverMarketView.js?v=career2';
+import { openDeleteConfirmModal } from './views/shared.js?v=career3';
+import { render as StartWizard } from './views/StartWizardView.js?v=career3';
+import { render as ChampionshipMatrix } from './views/ChampionshipMatrixView.js?v=career3';
+import { render as HQ, stop as stopClock } from './views/HqDashboardView.js?v=career3';
+import { render as RaceWeekend } from './views/RaceWeekendView.js?v=career3';
+import { render as ResearchDev } from './views/ResearchDevView.js?v=career3';
+import { render as Facilities } from './views/FacilitiesView.js?v=career3';
+import { render as Standings } from './views/StandingsView.js?v=career3';
+import { render as DevGraph } from './views/DevGraphView.js?v=career3';
+import { render as SponsorsStaff } from './views/SponsorsStaffView.js?v=career3';
+import { render as DriverMarket } from './views/DriverMarketView.js?v=career3';
 
 // A blocked image host should not leave either team without a badge.
 document.addEventListener('error', event => {
   const image = event.target;
   if (image.tagName !== 'IMG') return;
+  if (image.classList.contains('wz-sp-logo')) {
+    const label=document.createElement('span');
+    label.className='wz-sp-word';
+    label.textContent=image.alt;
+    image.parentElement?.classList.add('cr-brand-fallback');
+    image.replaceWith(label);
+    return;
+  }
   if (image.src.startsWith('https://media.formula1.com/')) image.src = 'assets/logos/grid-rb.avif';
   if (image.src === 'https://upload.wikimedia.org/wikipedia/commons/3/32/Alpine_logo.png') image.src = 'assets/logos/grid-alpine.png';
 }, true);

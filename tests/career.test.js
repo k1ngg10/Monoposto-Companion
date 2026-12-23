@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TEAMS } from '../data/teamsAndDrivers.js?v=grid1';
-import { sponsorsOfTeam } from '../data/sponsorsAndEngines.js?v=grid1';
+import { sponsorsOfTeam } from '../data/sponsorsAndEngines.js?v=career3';
 import { CALENDAR } from '../data/calendar2026.js?v=20261022m';
 
 let stored = null;
@@ -11,9 +11,9 @@ const storage = {
   removeItem: () => { stored = null; }
 };
 Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true });
-const store = await import('../engine/store.js?v=career2');
-const { advance, canAdvanceCalendar } = await import('../engine/timeEngine.js?v=career2');
-const { logResult, logQualifying } = await import('../engine/raceSimulator.js?v=career2');
+const store = await import('../engine/store.js?v=career3');
+const { advance, canAdvanceCalendar } = await import('../engine/timeEngine.js?v=career3');
+const { logResult, logQualifying } = await import('../engine/raceSimulator.js?v=career3');
 
 function fresh(teamId = 'porsche') {
   return store.newSave({

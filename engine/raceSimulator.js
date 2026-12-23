@@ -1,14 +1,14 @@
-import { isMechanical, causes, seatMap, wearFactors, settleUnits } from './powerUnits.js';
-import { teamTruePower } from './store.js?v=career2';
+import { isMechanical, causes, seatMap, wearFactors, settleUnits } from './powerUnits.js?v=career3';
+import { teamTruePower } from './store.js?v=career3';
 // RACE ENGINE — Full 24-Driver Qualifying & Grand Prix Classification, Official F1 Points,
 // FIA Prize Purse & Telemetry RP, Fan Rating Progression, R7/R14 ATR Resets, and
 // Deterministic 24-Driver Speed & Risk Evolution.
 import { CALENDAR } from '../data/calendar2026.js?v=20261022m';
 import { teamsFor, activeDrivers, driversOfTeam, teamById, driverById } from '../data/teamsAndDrivers.js?v=grid1';
-import { computeSponsorEconomy } from '../data/sponsorsAndEngines.js?v=grid1';
+import { computeSponsorEconomy, sponsorTarget } from '../data/sponsorsAndEngines.js?v=career3';
 import { facilityEconomyStats, hasFacilityNode } from '../data/facilitiesCatalog.js?v=20261218a';
-import { recalculateAtrMultipliers } from './aiRdEngine.js?v=career2';
-import { log, ensureDriverAndSyncState, teamMonopostoPower } from './store.js?v=career2';
+import { recalculateAtrMultipliers } from './aiRdEngine.js?v=career3';
+import { log, ensureDriverAndSyncState, teamMonopostoPower } from './store.js?v=career3';
 
 export const POINTS_TABLE = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 export const pointsFor = (pos, isFastestLap = false) => {
@@ -281,16 +281,18 @@ export function logResult(state, round, entries, conditions, laps, extras = {}) 
   }
 
   // Evaluate Active Sponsor Weekend Goal
-  const spEcon = computeSponsorEconomy(state.teamId, state.activeSponsors);
+  const spEcon = computeSponsorEconomy(state.teamId, state.activeSponsors, state.sponsorBoard);
   const facStats = facilityEconomyStats(state);
   const teamPwr = Math.floor(previous?.power?.[state.teamId]??teamMonopostoPower(state.teamId, state));
   const [expTop] = expectedDriverBand(teamPwr);
   const bestPos = Math.min(pos1 || 99, pos2 || 99);
-  const targetPos = teamPwr >= 6 ? 5 : teamPwr === 5 ? 10 : 14;
+  const targetPos = sponsorTarget(teamPwr);
   const sponsorGoalPassed = bestPos <= targetPos;
-  const sponsorGoalCashM = sponsorGoalPassed
-    ? +(spEcon.goalPerRaceM * (1 + (facStats.goalBonusBoost || 0))).toFixed(3)
-    : 0;
+  // Editing a round after a sponsor rebalance or facility upgrade keeps the
+  // offered bonus from that weekend, even if the goal changes from hit to miss.
+  const sponsorQuoteM=previous?.rewards?.sponsorQuoteM ??
+    (previous?.rewards?.sponsorGoalCashM || +(spEcon.goalPerRaceM*(1+(facStats.goalBonusBoost||0))).toFixed(3));
+  const sponsorGoalCashM=sponsorGoalPassed?sponsorQuoteM:0;
 
   const totalCashM = +(pointsCashM + classCashM + sponsorGoalCashM).toFixed(2);
   const totalRp = Math.round(pointsRp + baseTelemetryRp);
@@ -353,6 +355,7 @@ export function logResult(state, round, entries, conditions, laps, extras = {}) 
     pointsCashM,
     classCashM,
     sponsorGoalPassed,
+    sponsorQuoteM,
     sponsorGoalCashM,
     totalCashM,
     pointsRp,
@@ -374,6 +377,7 @@ export function logResult(state, round, entries, conditions, laps, extras = {}) 
     incidents[id]=Object.hasOwn(causes,cause)?cause:'unknown';
   }
   state.results[round] = {
+    damageModel:previous ? (previous.damageModel??1) : 2,
     incidents, seats:lineup,
     power:previous?.power||Object.fromEntries(teamsFor(state).map(t=>[t.id,teamTruePower(t.id,state)])),
     wear:previous?.wear||wearFactors(state),

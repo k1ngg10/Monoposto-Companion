@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://k1ngg10.github.io/Monoposto-Companion/">
-    <img src="docs/showcase/monoposto.jpg" width="100%" alt="Monoposto Companion — launch the simulator">
+    <img src="docs/showcase/monoposto-porsche.jpg" width="100%" alt="Monoposto Companion — launch the simulator">
   </a>
 </p>
 

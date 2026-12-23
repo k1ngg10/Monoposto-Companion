@@ -23,17 +23,17 @@ import {
   monopostoPower,
   driverPriorityStatus,
   unmanufacturedBlueprints
-} from '../engine/store.js?v=grid1';
+} from '../engine/store.js?v=career2';
 import {
   researchQuote,
   startResearch,
   manufactureQuote,
   startManufacture,
   debutRound
-} from '../engine/rdEngine.js?v=grid1';
-import { prettyDate, addDays } from '../engine/timeEngine.js?v=grid1';
-import { vehiclePerformanceComparisonHTML } from './DevGraphView.js?v=grid1';
-import { topbarHTML, fmt$ } from './shared.js?v=grid1';
+} from '../engine/rdEngine.js?v=career2';
+import { prettyDate, addDays } from '../engine/timeEngine.js?v=career2';
+import { vehiclePerformanceComparisonHTML } from './DevGraphView.js?v=career2';
+import { topbarHTML, fmt$ } from './shared.js?v=career2';
 
 let activeSubTab = 'performance'; // 'performance' | 'inprogress' | 'history'
 let rdScreen = 'hub';             // 'hub' | 'subcategory' | 'detail'

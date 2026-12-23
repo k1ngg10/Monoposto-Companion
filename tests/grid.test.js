@@ -1,20 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultGrid, f1Grid, checkGrid, teamPair, swapTeam, seatDriver, customDriver } from '../engine/grid.js';
+import { defaultGrid, f1Grid, checkGrid, teamPair, swapTeam, seatDriver, customDriver } from '../engine/grid.js?v=career2';
 import { TEAM_POOL, teamById, teamsFor, driversOfTeam, DRIVER_POOL, availableReserves } from '../data/teamsAndDrivers.js?v=grid1';
 import { sponsorsOfTeam, PU_SUPPLIERS } from '../data/sponsorsAndEngines.js?v=grid1';
 import { CALENDAR } from '../data/calendar2026.js';
-import { gridStrip } from '../views/GridEditor.js';
+import { gridStrip } from '../views/GridEditor.js?v=career2';
 
 let data;
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
   getItem: () => data, setItem: (_, s) => { data = s; }, removeItem: () => { data = null; }
 }});
-const store = await import('../engine/store.js?v=grid1');
-const { logResult, constructorStandings, driverStandings } = await import('../engine/raceSimulator.js?v=grid1');
-const { weeklyTick } = await import('../engine/timeEngine.js?v=grid1');
-const { computeSeason2Preview } = await import('../engine/aiRdEngine.js?v=grid1');
-const { contractWindowReport } = await import('../engine/driverMarketEngine.js?v=grid1');
+const store = await import('../engine/store.js?v=career2');
+const { logResult, constructorStandings, driverStandings } = await import('../engine/raceSimulator.js?v=career2');
+const { weeklyTick } = await import('../engine/timeEngine.js?v=career2');
+const { computeSeason2Preview } = await import('../engine/aiRdEngine.js?v=career2');
+const { contractWindowReport } = await import('../engine/driverMarketEngine.js?v=career2');
 const start = (draft, teamId, puId) => store.newSave({ ...draft, teamId, puId,
   activeSponsors: sponsorsOfTeam(teamId).slice(0, 2).map(x => x.id), ownerBg: 'cfo' });
 

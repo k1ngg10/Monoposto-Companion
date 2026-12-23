@@ -1,29 +1,33 @@
+import {year,resetYear} from '../engine/career.js';
+import {garage,startingGrid,causes} from '../engine/powerUnits.js';
+import {pickResults} from './ImportView.js';
+import {mergePositions} from '../engine/recognition.js';
 // RACE WEEKEND — Two-Stage Full-Grid Session Control:
 // Stage 1: QUALIFYING SESSION (24-driver starting grid P1–P24 + required lap times,
 //          with a toggle for "Grid Positions Only (No Lap Time Data)" and a button to "Skip Qualifying Session").
 // Stage 2: GRAND PRIX (24-driver race classification P1–P24 or DNF + optional finishing time/gap + Fastest Lap,
 //          computing official F1 points for all 24 drivers & 12 teams, FIA Prize Cash, Telemetry RP,
-//          Fan Rating progression, R7/R14 ATR resets, and Season 2 transition at Round 22).
+//          Fan Rating progression, R7/R14 ATR resets, and season transition at Round 22).
 import { CALENDAR, nextUnloggedRace } from '../data/calendar2026.js?v=20261022m';
 import { TRACK_MAPS } from '../data/trackMaps.js?v=20261022m';
-import { activeDrivers, driversOfTeam, teamById, driverById } from '../data/teamsAndDrivers.js?v=grid1';
+import { activeDrivers, teamById, driverById } from '../data/teamsAndDrivers.js?v=grid1';
 import {
   getState,
   save,
   teamTruePower,
   driverLiveStats,
   startSeason2
-} from '../engine/store.js?v=grid1';
+} from '../engine/store.js?v=career2';
 import {
   logQualifying,
   logResult,
   pointsFor,
   driverStandings,
   constructorStandings
-} from '../engine/raceSimulator.js?v=grid1';
-import { computeSeason2Preview } from '../engine/aiRdEngine.js?v=grid1';
-import { prettyDate, daysBetween } from '../engine/timeEngine.js?v=grid1';
-import { topbarHTML, refreshHUD, fmt$ } from './shared.js?v=grid1';
+} from '../engine/raceSimulator.js?v=career2';
+import { computeSeason2Preview } from '../engine/aiRdEngine.js?v=career2';
+import { prettyDate, daysBetween } from '../engine/timeEngine.js?v=career2';
+import { topbarHTML, refreshHUD, fmt$ } from './shared.js?v=career2';
 
 function rangeLabel(race) {
   const sat = prettyDate(race.sat), sun = prettyDate(race.sun);
@@ -64,7 +68,7 @@ export function openSeason2TransitionModal(onComplete) {
   const existing = document.getElementById('s2-modal-backdrop');
   if (existing) existing.remove();
 
-  const dStand = driverStandings(s);
+  const dStand = driverStandings(s, true);
   const cStand = constructorStandings(s);
   const dChamp = dStand[0];
   const cChamp = cStand[0];
@@ -77,19 +81,20 @@ export function openSeason2TransitionModal(onComplete) {
   backdrop.className = 'del-modal-backdrop';
   backdrop.innerHTML = `
     <div class="del-modal-box" role="dialog" aria-modal="true" style="max-width:780px;max-height:88vh;overflow-y:auto">
-      <div class="del-modal-eyebrow">SEASON 1 (2026) COMPLETE · FIA ANNUAL TECHNICAL DIRECTIVE</div>
-      <h2 class="del-modal-title">2026 SEASON FINALE &amp; 2027 LAUNCH</h2>
+      <div class="del-modal-eyebrow">SEASON ${s.season} COMPLETE · WINTER TESTING</div>
+      <h2 class="del-modal-title">${year(s)} FINALE &amp; ${year(s)+1} LAUNCH</h2>
       <p class="del-modal-desc">
-        All 22 rounds of the 2026 Championship are complete! Because 2026 was the major regulation overhaul and the next major rules reset is in 2030, only targeted FIA Technical Directive part bans apply entering Season 2 (2027), mitigated by each constructor's R16–R22 Spec Protection.
+        ${resetYear(year(s)+1)?'Major simulated rule change. New designs and research carry more weight than last year’s performance.':'The winter update retains a share of each performance advantage and leaves room for development.'}
+        Round 16–22 research improves the next car. Advancing archives this season, ages the drivers and resets parts, open projects and engine allocations. The same 22 circuits return.
       </p>
 
       <div class="drv-dossier-grid" style="margin-bottom:14px">
         <div class="drv-dossier-stat">
-          <span>2026 DRIVERS' CHAMPION</span>
+          <span>${year(s)} DRIVERS' CHAMPION</span>
           <b>${dChamp ? `${dChamp.driver.first} ${dChamp.driver.last} (${dChamp.points} pts)` : '—'}</b>
         </div>
         <div class="drv-dossier-stat">
-          <span>2026 CONSTRUCTORS' CHAMPION</span>
+          <span>${year(s)} CONSTRUCTORS' CHAMPION</span>
           <b>${cChamp ? `${cChamp.team.name} (${cChamp.points} pts)` : '—'}</b>
         </div>
         <div class="drv-dossier-stat">
@@ -97,21 +102,21 @@ export function openSeason2TransitionModal(onComplete) {
           <b>P${myRank} · ${teamById(s.teamId).name}</b>
         </div>
         <div class="drv-dossier-stat">
-          <span>FIA PRIZE PURSE PAYOUT</span>
+          <span>SEASON PRIZE MONEY</span>
           <b style="color:var(--green)">+${fmt$(prizeBonusM)}</b>
         </div>
       </div>
 
       <div style="font-family:'F1DisplayBold',sans-serif;font-size:.74rem;letter-spacing:.12em;color:var(--dim);margin:12px 0 8px">
-        2027 STARTING CAR POWER BASELINES (POST-DIRECTIVE PART BANS)
+        ${year(s)+1} CAR PERFORMANCE FORECAST
       </div>
       <table class="tower" style="font-size:.84rem;margin-bottom:16px">
         <thead>
           <tr>
             <th>Team</th>
-            <th>2026 End Power</th>
-            <th>R16–R22 Shield</th>
-            <th>2027 Start Baseline</th>
+            <th>${year(s)} End Power</th>
+            <th>Research</th>
+            <th>${year(s)+1} Start Baseline</th>
             <th class="pts">Monoposto Slider</th>
           </tr>
         </thead>
@@ -129,8 +134,8 @@ export function openSeason2TransitionModal(onComplete) {
       </table>
 
       <div class="del-modal-actions">
-        <button type="button" class="btn small" id="s2-modal-close">STAY IN 2026 ARCHIVE</button>
-        <button type="button" class="btn primary small" id="s2-modal-launch">LAUNCH SEASON 2 (2027) · CLAIM +${fmt$(prizeBonusM)} →</button>
+        <button type="button" class="btn small" id="s2-modal-close">STAY IN ${year(s)} ARCHIVE</button>
+        <button type="button" class="btn primary small" id="s2-modal-launch">LAUNCH SEASON ${s.season+1} (${year(s)+1}) · CLAIM +${fmt$(prizeBonusM)} →</button>
       </div>
     </div>
   `;
@@ -138,12 +143,14 @@ export function openSeason2TransitionModal(onComplete) {
   document.body.appendChild(backdrop);
   backdrop.querySelector('#s2-modal-close').onclick = () => backdrop.remove();
   backdrop.querySelector('#s2-modal-launch').onclick = () => {
+    const oldSeason=s.season;
     startSeason2(s, {
       driverChampion: dChamp ? dChamp.driver.name : '',
       constructorChampion: cChamp ? cChamp.team.name : '',
       playerConstructorPos: myRank,
       prizeBonusM
     });
+    if(s.season===oldSeason)return;
     backdrop.remove();
     refreshHUD();
     if (typeof onComplete === 'function') onComplete();
@@ -159,9 +166,17 @@ export function render(root, forcedRound = null) {
     || pendingUnlogged
     || CALENDAR[CALENDAR.length - 1];
 
-  const allRoundsLogged = Object.keys(s.results || {}).length >= 22;
+
   const existingQuali = s.quali?.[race.round] || s.qualifying?.[race.round] || null;
   const existingRace = s.results?.[race.round] || null;
+
+  // Race edits use the entrants and constructors on that weekend, even after a transfer.
+  const archived=Object.entries(existingRace?.seats||{}).map(([id,seat])=>{
+    const driver=s.formerDrivers?.[id]||driverById(id,s);
+    return driver&&{...driver,team:seat.split('.')[0]};
+  });
+  const field=archived.length===24 && archived.every(Boolean)?archived:activeDrivers(s);
+  const performanceOrder=()=>defaultPerformanceOrder({...s,roster:field});
 
   // Lock upcoming race weekend if the calendar has NOT reached Qualifying Saturday yet
   const isFutureLocked = !existingRace && s.date < race.sat;
@@ -175,10 +190,12 @@ export function render(root, forcedRound = null) {
   let conditions = existingRace?.conditions || 'Dry';
   let fastestLapId = existingRace?.fastestLap || null;
   let feedbackBanner = null;
+  const incidents={...existingRace?.incidents};
+  const scanned={qualifying:new Set(),gp:new Set()};
   let validationErr = '';
 
   // Working Qualifying state for all 24 drivers
-  const perfDrivers = defaultPerformanceOrder(s);
+  const perfDrivers = performanceOrder();
   let qualiGridOnly = existingQuali ? Boolean(existingQuali.gridOnly) : false;
   let qualiPosMap = {}; // driverId -> 1..24
   let qualiTimeMap = {}; // driverId -> string
@@ -201,7 +218,7 @@ export function render(root, forcedRound = null) {
     const qObj = s.quali?.[race.round] || s.qualifying?.[race.round];
     const baseOrder = (qObj?.order?.length === 24)
       ? qObj.order.map(id => driverById(id, s)).filter(Boolean)
-      : defaultPerformanceOrder(s);
+      : performanceOrder();
     baseOrder.forEach((d, idx) => {
       gpPosMap[d.id] = idx + 1;
       gpGapMap[d.id] = '';
@@ -209,7 +226,7 @@ export function render(root, forcedRound = null) {
   };
 
   if (existingRace && existingRace.entries) {
-    for (const d of activeDrivers(s)) {
+    for (const d of field) {
       gpPosMap[d.id] = (d.id in existingRace.entries) ? existingRace.entries[d.id] : null;
       gpGapMap[d.id] = existingRace.gaps?.[d.id] || '';
     }
@@ -239,7 +256,7 @@ export function render(root, forcedRound = null) {
         ${ribbonHTML()}
         ${topbarHTML(true)}
         <div class="hero">
-          <div class="eyebrow">Season ${s.season || 1} (${(s.season || 1) === 1 ? '2026' : '2027'}) · Round ${race.round} of 22 · Paddock Standby</div>
+          <div class="eyebrow">Season ${s.season || 1} (${2025 + (s.season || 1)}) · Round ${race.round} of 22 · Paddock Standby</div>
           <h1 class="page" style="font-size:clamp(2rem,5.5vw,3.2rem)">PADDOCK NOT OPEN YET</h1>
           <div class="circuit"><span style="font-size:1.25rem;vertical-align:-2px;margin-right:8px">${race.flag}</span>${race.circuit.toUpperCase()} — ${race.gp.toUpperCase()}</div>
           ${mapSrc ? `<div class="trackframe"><img id="rw-track-map" src="${mapSrc}" alt="${race.circuit} — official F1 track map" loading="eager" decoding="async"></div>` : ''}
@@ -288,9 +305,16 @@ export function render(root, forcedRound = null) {
       return;
     }
 
+    const drops=garage(s,existingRace?race.round:race.round-1).drops[race.round]||{};
+    const order=startingGrid(qSaved?.order||[],drops);
+    const notices=Object.entries(drops).map(([id,n])=>{
+      const i=order.indexOf(id);
+      return (driverById(id,s)?.name||id)+' · '+(n>15?'back of grid':n+' places')+(i<0?'':' → P'+(i+1));
+    });
+    const reviewed=scanned[sessionStage];
     // Order rows for display
-    const qualiRows = [...activeDrivers(s)].sort((a, b) => (qualiPosMap[a.id] || 99) - (qualiPosMap[b.id] || 99));
-    const gpRows = [...activeDrivers(s)].sort((a, b) => {
+    const qualiRows = [...field].sort((a, b) => (qualiPosMap[a.id] || 99) - (qualiPosMap[b.id] || 99));
+    const gpRows = [...field].sort((a, b) => {
       const pA = gpPosMap[a.id] === null ? 99 : (gpPosMap[a.id] || 99);
       const pB = gpPosMap[b.id] === null ? 99 : (gpPosMap[b.id] || 99);
       if (pA !== pB) return pA - pB;
@@ -303,7 +327,7 @@ export function render(root, forcedRound = null) {
       ${ribbonHTML()}
       ${topbarHTML(true)}
       <div class="hero">
-        <div class="eyebrow">Season ${s.season || 1} (${(s.season || 1) === 1 ? '2026' : '2027'}) · Round ${race.round} of 22</div>
+        <div class="eyebrow">Season ${s.season || 1} (${2025 + (s.season || 1)}) · Round ${race.round} of 22</div>
         <h1 class="page" style="font-size:clamp(2rem,6vw,3.4rem)">${sessionStage === 'qualifying' ? 'QUALIFYING SESSION' : 'GRAND PRIX'}</h1>
         <div class="circuit"><span style="font-size:1.25rem;vertical-align:-2px;margin-right:8px">${race.flag}</span>${race.circuit.toUpperCase()} — ${race.gp.toUpperCase()}</div>
         ${mapSrc ? `<div class="trackframe"><img id="rw-track-map" src="${mapSrc}" alt="${race.circuit} — official F1 track map" loading="eager" decoding="async"></div>` : ''}
@@ -338,13 +362,13 @@ export function render(root, forcedRound = null) {
           </div>
         </div>
 
-        ${allRoundsLogged && (s.season || 1) === 1 ? `
+        ${Object.keys(s.results).length===22 ? `
           <div class="banner" style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap">
             <div>
-              <div class="bt">★ 2026 CHAMPIONSHIP COMPLETE (ALL 22 ROUNDS LOGGED)</div>
-              <div class="bs">Review the 2026 Champions, FIA Prize Purse, and 2027 Technical Directive Part-Ban Baselines to launch Season 2.</div>
+              <div class="bt">★ ${year(s)} CHAMPIONSHIP COMPLETE (ALL 22 ROUNDS LOGGED)</div>
+              <div class="bs">Review champions, prize money and the next starting grid.</div>
             </div>
-            <button type="button" class="btn primary small" id="rw-open-s2-btn">REVIEW &amp; START SEASON 2 (2027) →</button>
+            <button type="button" class="btn primary small" id="rw-open-s2-btn">REVIEW &amp; START SEASON ${s.season+1} (${year(s)+1}) →</button>
           </div>
         ` : ''}
 
@@ -363,6 +387,13 @@ export function render(root, forcedRound = null) {
           </div>
         ` : ''}
 
+        <section class="cr-box cr-tools">
+          <div><b>Import standings</b><p>Choose up to 8 overlapping landscape shots. Review matches before applying. Images stay on this device.</p>
+          ${reviewed.size?`<p class="cr-gold">${reviewed.size} of 24 imported. ${reviewed.size<24?'Check amber positions manually before saving.':'Check the draft before saving.'}</p>`:''}</div>
+          <label class="btn small">Choose screenshots<input class="cr-file" type="file" multiple accept="image/jpeg,image/png,image/webp" id="cr-import"></label>
+          <a href="#/garage" class="btn small">Power units</a>
+          ${notices.length?`<p class="cr-gold">Suggested grid · ${notices.join(' / ')}. Apply manually if possible. Race results stay as entered.</p>`:''}
+        </section>
         ${sessionStage === 'qualifying' ? `
           <div class="rw-quali-wrap">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:14px">
@@ -447,7 +478,7 @@ export function render(root, forcedRound = null) {
               <div>
                 <h2 style="margin:0 0 4px">SUNDAY GRAND PRIX — FULL 24-DRIVER RACE CLASSIFICATION</h2>
                 <div style="color:var(--dim);font-size:.88rem;line-height:1.5">
-                  Assign finishing positions (<b>P1–P24</b> or <b>DNF</b>) for all 24 drivers. Finishing times / gaps are optional. Official F1 points (<b>25-18-15-12-10-8-6-4-2-1</b> + <b>+1 Fastest Lap</b> if inside Top 10) update both Championships automatically.
+                  Select a DNF cause to simulate an inspection. Assign finishing positions (<b>P1–P24</b> or <b>DNF</b>) for all 24 drivers. Finishing times / gaps are optional. Official F1 points (<b>25-18-15-12-10-8-6-4-2-1</b> + <b>+1 Fastest Lap</b> if inside Top 10) update both Championships automatically.
                 </div>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -525,7 +556,8 @@ export function render(root, forcedRound = null) {
                           <button type="button" class="btn small ${isFl ? 'primary' : ''}" data-gp-fl="${d.id}" style="padding:4px 8px;font-size:.68rem">${isFl ? '★ FL' : 'FL'}</button>
                         </td>
                         <td>
-                          <input type="text" class="rw-gp-gap" data-gp-gap="${d.id}" placeholder="${curPos === 1 ? 'Winner time (opt)' : curPos === null ? 'DNF reason (opt)' : '+Gap (optional)'}" style="width:170px;padding:7px 10px;font-variant-numeric:tabular-nums">
+                          ${curPos===null?`<select aria-label="Cause for ${d.name}" class="cr-cause" data-cause="${d.id}">${Object.entries(causes).map(([key,label])=>`<option value="${key}" ${incidents[d.id]===key?'selected':''}>${label}</option>`).join('')}</select>`:''}
+                          <input type="text" class="rw-gp-gap"  data-gp-gap="${d.id}" placeholder="${curPos === 1 ? 'Winner time (opt)' : curPos === null ? 'DNF reason (opt)' : '+Gap (optional)'}" style="width:170px;padding:7px 10px;font-variant-numeric:tabular-nums">
                         </td>
                       </tr>
                     `;
@@ -550,6 +582,30 @@ export function render(root, forcedRound = null) {
     root.querySelectorAll('[data-gp-gap]').forEach(input => {
       input.value = gpGapMap[input.dataset.gpGap] ?? '';
     });
+    if(reviewed.size)root.querySelectorAll('[data-q-pos],[data-gp-pos]').forEach(sel=>{
+      const ok=reviewed.has(sel.dataset.qPos||sel.dataset.gpPos);
+      sel.closest('td').classList.add(ok?'cr-read-ok':'cr-read-missing');
+      sel.title=ok?'Imported driver':'Check this position manually';
+    });
+    root.querySelectorAll('[data-cause]').forEach(node=>node.onchange=()=>{incidents[node.dataset.cause]=node.value;});
+    root.querySelector('#cr-import').onchange=e=>{
+      const files=Array.from(e.target.files);
+      e.target.value='';
+      if(!files.length)return;
+      const q=sessionStage==='qualifying';
+      if(q)captureQualiInputs();else captureGpInputs();
+      pickResults(files,field,q,rows=>{
+        const merged=mergePositions(q?qualiPosMap:gpPosMap,rows);
+        if(q)qualiPosMap=merged;else gpPosMap=merged;
+        for(const row of rows){
+          reviewed.add(row.id);
+          if(q && row.time)qualiTimeMap[row.id]=row.time;
+        }
+        validationErr='';
+        feedbackBanner=null;
+        draw();
+      });
+    };
     if (feedbackBanner) root.querySelector('#rw-feedback-title').textContent = feedbackBanner.title;
 
     // Track map retry fallback
@@ -589,7 +645,7 @@ export function render(root, forcedRound = null) {
 
     const s2Btn = document.getElementById('rw-open-s2-btn');
     if (s2Btn) {
-      s2Btn.onclick = () => openSeason2TransitionModal(() => render(root));
+      s2Btn.onclick = () => openSeason2TransitionModal(() => {location.hash='#/history';});
     }
 
     if (sessionStage === 'qualifying') {
@@ -619,7 +675,7 @@ export function render(root, forcedRound = null) {
     if (fillTimesBtn) {
       fillTimesBtn.onclick = () => {
         captureQualiInputs();
-        const ordered = [...activeDrivers(s)].sort((a, b) => (qualiPosMap[a.id] || 99) - (qualiPosMap[b.id] || 99));
+        const ordered = [...field].sort((a, b) => (qualiPosMap[a.id] || 99) - (qualiPosMap[b.id] || 99));
         ordered.forEach((d, idx) => {
           qualiTimeMap[d.id] = generateBaselineLapTime(race, idx);
         });
@@ -631,7 +687,8 @@ export function render(root, forcedRound = null) {
     if (resetPerfBtn) {
       resetPerfBtn.onclick = () => {
         captureQualiInputs();
-        defaultPerformanceOrder(s).forEach((d, idx) => {
+        scanned.qualifying.clear();
+        performanceOrder().forEach((d, idx) => {
           qualiPosMap[d.id] = idx + 1;
         });
         draw();
@@ -645,7 +702,7 @@ export function render(root, forcedRound = null) {
         const drvId = sel.dataset.qPos;
         const newPos = +sel.value;
         const oldPos = qualiPosMap[drvId];
-        const otherDrv = activeDrivers(s).find(d => d.id !== drvId && qualiPosMap[d.id] === newPos);
+        const otherDrv = field.find(d => d.id !== drvId && qualiPosMap[d.id] === newPos);
         if (otherDrv && oldPos) {
           qualiPosMap[otherDrv.id] = oldPos;
         }
@@ -660,7 +717,7 @@ export function render(root, forcedRound = null) {
         captureQualiInputs();
         const [drvId, dirStr] = btn.dataset.qMove.split(':');
         const dir = +dirStr;
-        const ordered = [...activeDrivers(s)].sort((a, b) => (qualiPosMap[a.id] || 99) - (qualiPosMap[b.id] || 99));
+        const ordered = [...field].sort((a, b) => (qualiPosMap[a.id] || 99) - (qualiPosMap[b.id] || 99));
         const idx = ordered.findIndex(d => d.id === drvId);
         const swapIdx = idx + dir;
         if (swapIdx >= 0 && swapIdx < ordered.length) {
@@ -695,7 +752,7 @@ export function render(root, forcedRound = null) {
       saveQualiBtn.onclick = () => {
         captureQualiInputs();
         const seenPos = new Set();
-        for (const d of activeDrivers(s)) {
+        for (const d of field) {
           const p = qualiPosMap[d.id];
           if (!p || p < 1 || p > 24 || seenPos.has(p)) {
             validationErr = `Every driver must have a unique Qualifying Grid Position from P1 to P24.`;
@@ -710,7 +767,9 @@ export function render(root, forcedRound = null) {
           }
         }
 
-        const orderedIds = [...activeDrivers(s)]
+        if(scanned.qualifying.size&&scanned.qualifying.size<field.length&&
+          !confirm('Only '+scanned.qualifying.size+' drivers were imported. Have you checked the remaining grid positions?'))return;
+        const orderedIds = [...field]
           .sort((a, b) => qualiPosMap[a.id] - qualiPosMap[b.id])
           .map(d => d.id);
 
@@ -774,6 +833,7 @@ export function render(root, forcedRound = null) {
         captureGpInputs();
         const qOrder = (s.quali?.[race.round] || s.qualifying?.[race.round])?.order || [];
         if (qOrder.length === 24) {
+          scanned.gp.clear();
           qOrder.forEach((id, idx) => { gpPosMap[id] = idx + 1; });
           draw();
         }
@@ -784,7 +844,8 @@ export function render(root, forcedRound = null) {
     if (orderPerfBtn) {
       orderPerfBtn.onclick = () => {
         captureGpInputs();
-        defaultPerformanceOrder(s).forEach((d, idx) => { gpPosMap[d.id] = idx + 1; });
+        scanned.gp.clear();
+        performanceOrder().forEach((d, idx) => { gpPosMap[d.id] = idx + 1; });
         draw();
       };
     }
@@ -798,7 +859,7 @@ export function render(root, forcedRound = null) {
         const newPos = val === 'DNF' ? null : +val;
         const oldPos = gpPosMap[drvId];
         if (newPos !== null) {
-          const otherDrv = activeDrivers(s).find(d => d.id !== drvId && gpPosMap[d.id] === newPos);
+          const otherDrv = field.find(d => d.id !== drvId && gpPosMap[d.id] === newPos);
           if (otherDrv) {
             gpPosMap[otherDrv.id] = oldPos;
           }
@@ -814,7 +875,7 @@ export function render(root, forcedRound = null) {
         captureGpInputs();
         const [drvId, dirStr] = btn.dataset.gpMove.split(':');
         const dir = +dirStr;
-        const rows = [...activeDrivers(s)].sort((a, b) => {
+        const rows = [...field].sort((a, b) => {
           const pA = gpPosMap[a.id] === null ? 99 : (gpPosMap[a.id] || 99);
           const pB = gpPosMap[b.id] === null ? 99 : (gpPosMap[b.id] || 99);
           return pA - pB;
@@ -846,8 +907,9 @@ export function render(root, forcedRound = null) {
     if (saveGpBtn) {
       saveGpBtn.onclick = () => {
         captureGpInputs();
+        if(scanned.gp.size&&scanned.gp.size<field.length&&!confirm('Only '+scanned.gp.size+' drivers were imported. Have you checked the remaining positions and DNFs?'))return;
         const usedPositions = new Set();
-        for (const d of activeDrivers(s)) {
+        for (const d of field) {
           const p = gpPosMap[d.id];
           if (p !== null) {
             if (p < 1 || p > 24 || usedPositions.has(p)) {
@@ -860,14 +922,14 @@ export function render(root, forcedRound = null) {
         }
 
         const out = logResult(s, race.round, { ...gpPosMap }, conditions, laps, {
-          gaps: { ...gpGapMap },
+          incidents, gaps: { ...gpGapMap },
           fastestLap: fastestLapId
         });
         save();
         refreshHUD();
         validationErr = '';
 
-        const [myD1, myD2] = driversOfTeam(s.teamId, s);
+        const [myD1, myD2] = field.filter(d=>d.team===s.teamId);
         const p1Str = myD1 ? (gpPosMap[myD1.id] ? `P${gpPosMap[myD1.id]}` : 'DNF') : '—';
         const p2Str = myD2 ? (gpPosMap[myD2.id] ? `P${gpPosMap[myD2.id]}` : 'DNF') : '—';
         const fanSign = out.fanDelta >= 0 ? `+${out.fanDelta}` : `${out.fanDelta}`;
@@ -877,17 +939,24 @@ export function render(root, forcedRound = null) {
         const atrText = out.atrResetTable
           ? `<br><b style="color:var(--gold)">★ FIA ATR Wind Tunnel Reset Applied (Round ${race.round}):</b> All 12 constructors' wind-tunnel multipliers updated based on live Constructors' Standings.`
           : '';
+        const inspection=out.units.reports.filter(r=>r.n===race.round&&r.cause).map(r=>
+          (driverById(r.driver,s)?.last||r.driver)+' · '+causes[r.cause]+' · '+(r.damageNote||'no additional damage'));
+        const service=out.units.reports.filter(r=>r.pending&&r.seat.startsWith(s.teamId+'.')).map(r=>
+          (driverById(r.driver,s)?.last||r.driver)+' · '+r.installed.join(', ')+(r.penalty?' · '+(r.penalty>15?'back of grid':r.penalty+' places')+' · '+fmt$(r.fee):''));
         const nextR = nextUnloggedRace(s);
 
         feedbackBanner = {
           title: `Round ${race.round} ${race.gp} Logged — +${fmt$(out.cashGainedM)} Prize Purse · +${out.rpGained} Telemetry RP · Fan Rating ${fanSign}`,
-          body: `${myD1 ? myD1.last : 'Car #1'}: <b>${p1Str}</b> · ${myD2 ? myD2.last : 'Car #2'}: <b>${p2Str}</b> · Team Points Scored: <b>+${out.rewards.playerPointsScored} PTS</b> · Sponsor Goal: <b>${out.rewards.sponsorGoalPassed ? `PASSED (+${fmt$(out.rewards.sponsorGoalCashM)})` : 'Missed'}</b>${shiftText}${atrText}`,
+          body: `${myD1 ? myD1.last : 'Car #1'}: <b>${p1Str}</b> · ${myD2 ? myD2.last : 'Car #2'}: <b>${p2Str}</b> · Team Points Scored: <b>+${out.rewards.playerPointsScored} PTS</b> · Sponsor Goal: <b>${out.rewards.sponsorGoalPassed ? `PASSED (+${fmt$(out.rewards.sponsorGoalCashM)})` : 'Missed'}</b>${shiftText}${atrText}
+            ${inspection.length?'<br><b>Simulated inspection</b><br>'+inspection.join('<br>'):''}
+            ${service.length?'<br><b>Next weekend</b><br>'+service.join('<br>'):''}
+            <br><a href="#/garage">Inspect power units →</a>`,
           nextCta: nextR ? `RETURN TO TEAM HQ & ADVANCE CALENDAR TO ROUND ${nextR.round} (${nextR.gp.toUpperCase()}) →` : ''
         };
 
         draw();
-        if (race.round === 22 && (s.season || 1) === 1) {
-          openSeason2TransitionModal(() => render(root));
+        if (!nextR && !existingRace) {
+          openSeason2TransitionModal(() => {location.hash='#/history';});
         }
       };
     }

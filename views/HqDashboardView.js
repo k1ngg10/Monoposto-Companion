@@ -10,8 +10,8 @@ import {
   wipe,
   driverPriorityStatus,
   unmanufacturedBlueprints
-} from '../engine/store.js?v=grid1';
-import { advance, agenda, prettyDate, fromISO, queueFacility, canAdvanceCalendar } from '../engine/timeEngine.js?v=grid1';
+} from '../engine/store.js?v=career2';
+import { advance, agenda, prettyDate, fromISO, queueFacility, canAdvanceCalendar } from '../engine/timeEngine.js?v=career2';
 import { nextRace, nextUnloggedRace, CALENDAR } from '../data/calendar2026.js?v=20261022m';
 import { teamById } from '../data/teamsAndDrivers.js?v=grid1';
 import { puById, puContractCost, computeSponsorEconomy } from '../data/sponsorsAndEngines.js?v=grid1';
@@ -28,8 +28,8 @@ import {
   startResearch,
   manufactureQuote,
   startManufacture
-} from '../engine/rdEngine.js?v=grid1';
-import { topbarHTML, refreshHUD, floater, fmt$, openDeleteConfirmModal } from './shared.js?v=grid1';
+} from '../engine/rdEngine.js?v=career2';
+import { topbarHTML, refreshHUD, floater, fmt$, openDeleteConfirmModal } from './shared.js?v=career2';
 
 let running = false;
 let rafId = null;
@@ -72,7 +72,7 @@ const SVG_DATE_CALENDAR = `
 `;
 
 function seasonLabel(s) {
-  const yr = (s.season || 1) === 1 ? '2026' : '2027';
+  const yr = 2025 + (s.season || 1);
   const hqCity = teamById(s.teamId)?.hq || 'Factory';
   if (s.date < CALENDAR[0].sat) return `Pre-season · ${yr} · ${hqCity} HQ`;
   const nr = nextRace(s.date, s);

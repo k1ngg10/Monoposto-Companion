@@ -1,16 +1,16 @@
 // DRIVER MARKET — Interactive Contract Radar, Driver Dossiers & Contract Negotiations.
-// Evaluates Rule 1 (Veteran 35+ Retirement Check), Rule 2 (35% Teammate Hot Seat),
+// Evaluates Rule 1 (Veteran 38+ Retirement Check), Rule 2 (35% Teammate Hot Seat),
 // and Rule 3 (Prestige & Fan Rating Gate: Fan Rating 25+ for Speed 8, Fan Rating 45+ & Car Power 6+ for Speed 9).
 import { activeDrivers, teamById } from '../data/teamsAndDrivers.js?v=grid1';
-import { getState, playerTeam, monopostoPower, driverLiveStats } from '../engine/store.js?v=grid1';
+import { getState, playerTeam, monopostoPower, driverLiveStats } from '../engine/store.js?v=career2';
 import {
   contractWindowReport,
   teammateH2H,
   contractEligibilityForPlayer,
   isContractWindowOpen
-} from '../engine/driverMarketEngine.js?v=grid1';
-import { driverStandings } from '../engine/raceSimulator.js?v=grid1';
-import { topbarHTML, openDriverDossierModal, fmt$ } from './shared.js?v=grid1';
+} from '../engine/driverMarketEngine.js?v=career2';
+import { driverStandings } from '../engine/raceSimulator.js?v=career2';
+import { topbarHTML, openDriverDossierModal, fmt$ } from './shared.js?v=career2';
 
 export function render(root) {
   const s = getState();
@@ -62,7 +62,7 @@ export function render(root) {
       `).join('')}
     ` : ''}
 
-    <div class="dept">Rule 1 — Veteran Retirement Watch (Age 35+)</div>
+    <div class="dept">Rule 1 — Veteran Retirement Watch (Age 38+)</div>
     ${r1.length ? r1.map(r => `
       <div class="trow" style="cursor:pointer" data-open-drv="${r.driver.id}">
         <div>
@@ -71,7 +71,7 @@ export function render(root) {
         </div>
         <button type="button" class="btn small" data-open-drv="${r.driver.id}">INSPECT DOSSIER →</button>
       </div>
-    `).join('') : '<div class="sub">No veteran currently meets the Rule 1 triggers (sub-Power-6 car or outside Top 10).</div>'}
+    `).join('') : '<div class="sub">Retirement estimates begin after round 8. No projected retirements yet.</div>'}
 
     <div class="dept">Rule 2 — The 35% Teammate Hot-Seat Rule</div>
     ${r2.length ? r2.map(r => `

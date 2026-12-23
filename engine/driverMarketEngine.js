@@ -1,9 +1,10 @@
+import {driverOutlook} from './career.js';
 // DRIVER MARKET ENGINE — the 3-tier prestige algorithm (SPEC §6, Pillar 5) + Interactive Contract Negotiations.
 // Evaluates veteran retirement triggers, the 35% teammate hot-seat rule, Teammate Qualifying & Race H2H,
 // and Fan Rating / Car Power prestige gates for signing drivers in R12 (Spa) and R22 (Abu Dhabi).
 import { teamsFor, availableReserves, activeDrivers, teamById, driversOfTeam, driverById } from '../data/teamsAndDrivers.js?v=grid1';
-import { driverStandings } from './raceSimulator.js?v=grid1';
-import { ensureDriverAndSyncState, teamMonopostoPower, driverLiveStats, log, save } from './store.js?v=grid1';
+import { driverStandings } from './raceSimulator.js?v=career2';
+import { ensureDriverAndSyncState, teamMonopostoPower, driverLiveStats, log, save } from './store.js?v=career2';
 
 export function isContractWindowOpen(state) {
   const loggedCount = Object.keys(state?.results || {}).length;
@@ -19,7 +20,9 @@ export function teammateH2H(state, driverId) {
   if (!mate) return { mate: null, qualiWins: 0, qualiLosses: 0, raceWins: 0, raceLosses: 0 };
 
   let qualiWins = 0, qualiLosses = 0;
-  for (const q of Object.values(state.qualifying || {})) {
+  for (const [round,q] of Object.entries(state.qualifying || {})) {
+    const seats=state.results[round]?.seats;
+    if (seats&&seats[d.id]?.split('.')[0]!==seats[mate.id]?.split('.')[0])continue;
     if (q.skipped || !Array.isArray(q.order) || !q.order.length) continue;
     const myIdx = q.order.indexOf(d.id);
     const mateIdx = q.order.indexOf(mate.id);
@@ -32,7 +35,8 @@ export function teammateH2H(state, driverId) {
   let raceWins = 0, raceLosses = 0;
   for (const r of Object.values(state.results || {})) {
     const entries = r.entries || {};
-    if (!(d.id in entries) && !(mate.id in entries)) continue;
+    if (!(d.id in entries) || !(mate.id in entries)) continue;
+    if (r.seats&&r.seats[d.id]?.split('.')[0]!==r.seats[mate.id]?.split('.')[0])continue;
     const myPos = entries[d.id] ?? 99;
     const matePos = entries[mate.id] ?? 99;
     if (myPos < matePos) raceWins++;
@@ -155,10 +159,12 @@ export function signDriverContract(state, candidateId, outgoingDriverId) {
 
   if (candIdx !== -1 && prevTeamId) {
     // Swap seats between player's outgoing driver and rival team's driver
-    state.roster[candIdx].team = state.teamId;
-    state.roster[outIdx].team = prevTeamId;
+    // Swap occupants in place so their teammates keep their car and component pool.
+    state.roster[outIdx]={...candidate,team:state.teamId,tenureYears:0};
+    state.roster[candIdx]={...outgoing,team:prevTeamId,tenureYears:0};
   } else {
     // Candidate came from the F2 Reserve Pool -> replaces outgoing driver in the 24-driver grid
+    (state.formerDrivers??={})[outgoing.id]={...outgoing};
     state.roster[outIdx] = {
       ...candidate,
       team: state.teamId,
@@ -197,35 +203,16 @@ export function isProtectedFranchiseDriver(driver) {
 export function contractWindowReport(state) {
   ensureDriverAndSyncState(state);
   const roster = activeDrivers(state);
-  const standings = driverStandings(state);
   const loggedRounds = Object.keys(state.results || {}).length;
-  const positionOf = id => standings.findIndex(s => s.driver.id === id) + 1;
-  const hasResult = id => Object.values(state.results || {}).some(r => r.entries && id in r.entries);
   const report = [];
-
-  // Rule 1 — Veteran Retirement Watch (Age 36+):
-  // Only arms in the second half of the campaign (8+ rounds logged) so veterans are not flagged at Round 1.
-  if (loggedRounds >= 8) {
-    for (const d of roster.filter(x => (x.age || 0) >= 36)) {
-      const team = teamById(d.team);
-      const livePwr = teamMonopostoPower(team.id, state);
-      const pos = positionOf(d.id);
-      const powerTrigger = livePwr < 5;
-      const posTrigger = hasResult(d.id) && pos > 12;
-      if (powerTrigger || posTrigger) {
-        const baseRetireRisk = d.pedigree === 'champion' ? 25 : 40;
-        report.push({
-          rule: 1,
-          driver: d,
-          team,
-          risk: baseRetireRisk,
-          triggers: [
-            ...(powerTrigger ? [`car Power ${livePwr} < 5`] : []),
-            ...(posTrigger ? [`P${pos} in standings after ${loggedRounds} rounds`] : [])
-          ],
-          reason: `Age ${d.age} · ${team.name} (Power ${livePwr}) · P${pos} in standings after ${loggedRounds} rounds`
-        });
-      }
+  if (loggedRounds>=8) {
+    for(const d of roster){
+      const outlook=driverOutlook(state,d);
+      const risk=Math.round(100*outlook.retireChance);
+      if(!risk)continue;
+      const team=teamById(d.team);
+      const triggers=['Age '+d.age,outlook.wins+' wins in '+outlook.starts+' comparable races against teammate'];
+      report.push({rule:1,driver:d,team,risk,triggers,reason:triggers.join(' · ')});
     }
   }
 

@@ -1,5 +1,5 @@
 import { TEAM_POOL, DRIVER_POOL, teamById, logoOf, driversOfTeam } from '../data/teamsAndDrivers.js?v=grid1';
-import { defaultGrid, f1Grid, swapTeam, seatDriver, teamPair, customDriver } from '../engine/grid.js';
+import { defaultGrid, f1Grid, swapTeam, seatDriver, teamPair, customDriver } from '../engine/grid.js?v=career2';
 
 const f1 = new Set(f1Grid().grid.filter(id => id !== 'porsche'));
 const shortName = t => ({ rb: 'Racing Bulls', mercedes: 'Mercedes', lamborghini: 'Lamborghini',

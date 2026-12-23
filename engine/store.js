@@ -1,12 +1,15 @@
+import { draw, year, round2, evolveGrid } from './career.js';
+import { ATR_SCALE_BY_POS } from './aiRdEngine.js?v=career2';
+import { constructorStandings, driverStandings } from './raceSimulator.js?v=career2';
 // STORE — the live save state. Single source of truth for the career.
 // Persists to localStorage; JSON export/import for backup (SPEC §1).
-import { checkGrid } from "./grid.js";
+import { checkGrid } from "./grid.js?v=career2";
 import { TEAMS, teamsFor, DRIVER_POOL, DRIVERS, RESERVE_DRIVERS, teamById, tierOf, ENTRY_TIERS, driversOfTeam, driverById, activeDrivers } from '../data/teamsAndDrivers.js?v=grid1';
 import { computeSponsorEconomy, puContractCost, puById, sponsorsOfTeam } from '../data/sponsorsAndEngines.js?v=grid1';
 import { initialFacilityNodes, syncLegacyFacilities, allFacilityNodes, hasFacilityNode } from '../data/facilitiesCatalog.js?v=20261218a';
 import { initialPartsState, partById } from '../data/partsCatalog.js?v=20261022m';
-import { ensureAiState, computeSeason2Preview } from './aiRdEngine.js?v=grid1';
-import { parseSave } from './saveValidation.js?v=grid1';
+import { ensureAiState, computeSeason2Preview } from './aiRdEngine.js?v=career2';
+import { parseSave } from './saveValidation.js?v=career2';
 
 const KEY = 'monoposto-companion-save-v1';
 let unreadableSave = null;
@@ -87,6 +90,10 @@ export function ensureDriverAndSyncState(s) {
 
 function migrate(s) {
   if (!s || typeof s !== 'object' || !s.teamId) return s;
+  s.roster ??= DRIVERS.map(d=>({...d}));
+  // Legacy careers have no random key. Their simulated past must be stable
+  // even when reloading before the next save.
+  s.seed??=Array.from(s.teamId).reduce((n,c)=>Math.imul(n,31)+c.charCodeAt(0)|0,2026);
   const board = sponsorsOfTeam(s.teamId);
   if (board.length) {
     const validIds = [...new Set((s.activeSponsors || []).filter(id => board.some(sp => sp.id === id)))];
@@ -399,13 +406,16 @@ export function driverLiveStats(driverId, s = state) {
   let speed = Math.min(9, Math.max(1, baseSpeed + combinedDelta));
   if (baseSpeed >= 9 && combinedDelta >= 0) speed = baseSpeed; // Only base-9 champions hold 9
 
-  let risk = baseRisk + (st.riskDelta || 0);
-  let riskReason = st.riskReason || '';
+  const floor = driverId.startsWith('USR') ? Math.min(6,baseRisk) : 6;
+  let risk = Math.max(floor,baseRisk) + (st.riskDelta || 0);
+  let riskReason = st.riskReason || (baseRisk<floor?'AI overtaking minimum':'');
   if (drv.team === s.teamId && hasFacilityNode(s, 'per_p3_sim3')) {
     risk -= 1;
     riskReason = riskReason ? `${riskReason} · Digital Twin Sim (−1)` : 'Digital Twin Simulator (−1 RSK)';
   }
-  risk = Math.min(9, Math.max(3, risk));
+  // Low custom ratings remain available to drivers created by the player.
+  if(risk<floor)riskReason='AI overtaking minimum';
+  risk = Math.min(10, Math.max(floor, risk));
 
   return {
     driver: drv,
@@ -439,7 +449,7 @@ export function getMonopostoDiffs(s = state) {
         team: t,
         driver: null,
         label: `Car Power (${frac} True)`,
-        reason: t.id === s.teamId ? 'Player R&D Parts Fitted' : `AI Background R&D (${s.aiTeams?.[t.id]?.activeUpgrade || 'Spec Upgrade'})`,
+        reason: s.season>1&&!Object.keys(s.results).length?'Winter development':t.id===s.teamId?'Player R&D parts fitted':s.aiTeams?.[t.id]?.lastBuild||'Constructor development',
         from: syncedPwr,
         to: livePwr
       });
@@ -458,7 +468,7 @@ export function getMonopostoDiffs(s = state) {
         team: t,
         driver: d,
         label: `${d.first[0]}. ${d.last} — Driver Speed`,
-        reason: live.speedReason || (live.speed < synced.speed ? 'Cars Equalized / Form Revert' : 'Momentum Form Shift'),
+        reason: live.speedReason || (s.season>1&&!Object.keys(s.results).length?'Off-season driver development':live.speed < synced.speed ? 'Cars Equalized / Form Revert' : 'Momentum Form Shift'),
         from: synced.speed,
         to: live.speed
       });
@@ -511,48 +521,72 @@ export function confirmMonopostoSync(s = state, keyOrAll = 'all') {
   persist();
 }
 
-// Transitions the career from Season 1 (2026) to Season 2 (2027) with FIA Technical Directive part bans applied
-export function startSeason2(s = state, championSummary = {}) {
-  if (!s || (s.season || 1) >= 2) return s;
-  const preview = computeSeason2Preview(s);
+// Historical points follow the seat that earned them, even after transfers.
+export function seasonSummary(s) {
+  const ranks = constructorStandings(s);
+  const drivers = driverStandings(s, true);
+  const races = Object.values(s.results);
+  const teams = ranks.map(({team:t,points})=>({
+    id:t.id, points, start:teamSeasonStartPower(t.id,s), end:teamTruePower(t.id,s),
+    fees:s.unitCharges?.[t.id]||0, wins:ranks.find(r=>r.team.id===t.id).counts[0],
+    dnfs:races.reduce((c,r)=>c+Object.keys(r.entries).filter(id=>r.entries[id]===null &&
+      (r.seats?.[id]?.split('.')[0]||driverById(id,s)?.team)===t.id).length,0),
+    history:Array.from({length:Math.max(0,...Object.keys(s.results).map(Number))},(_,i)=>s.results[i+1]?.power?.[t.id]??null)
+  }));
+  const table=drivers.map(({driver:d,points,counts})=>({
+    name:d.name, id:d.id, points, wins:counts[0], podiums:counts[0]+counts[1]+counts[2], speed:d.speed,
+    age:d.age, risk:d.risk, dnfs:races.filter(r=>r.entries[d.id]===null).length
+  }));
+  return {season:s.season,year:year(s),resultsCount:races.length,teams,table,
+    driverChampion:table[0]?.name,constructorChampion:ranks[0]?.team.name,
+    playerConstructorPos:teams.findIndex(t=>t.id===s.teamId)+1};
+}
 
-  s.seasonHistory.push({
-    season: s.season || 1,
-    year: 2026,
-    points: { ...s.points },
-    resultsCount: Object.keys(s.results || {}).length,
-    ...championSummary
-  });
-
-  s.season = 2;
-  s.date = '2026-02-20'; // Uses the 22-round calendar dates for Season 2 progression
-  s.seasonStartPower = {};
-  for (const row of preview) {
-    s.seasonStartPower[row.team.id] = row.nextStartPower;
-    s.teamDp[row.team.id] = 0;
-    if (s.aiTeams[row.team.id]) {
-      s.aiTeams[row.team.id].regFocus = 'current';
-      s.aiTeams[row.team.id].nextSeasonDpBank = 0;
+export function startNextSeason(s = state, championSummary = {}) {
+  if(!s || Object.keys(s.results).length!==22) return s;
+  // Commit a complete snapshot before replacing the playable championship.
+  const original=s;
+  s=JSON.parse(JSON.stringify(s));
+  const grid=computeSeason2Preview(s);
+  const summary=seasonSummary(s);
+  const previous=s.aiTeams;
+  const changes=evolveGrid(s,summary.table[0]?.id);
+  const prize=championSummary.prizeBonusM??Math.max(8,21-summary.playerConstructorPos);
+  s.seasonHistory.push({...summary,changes,prizeBonusM:prize,points:{...s.points}});
+  const oldSync=s.monopostoSynced;
+  const synced=Object.fromEntries(s.roster.map((d,i)=>{
+    const outgoing=original.roster[i];
+    return [d.id,oldSync.drivers[outgoing.id]||{speed:outgoing.speed,risk:outgoing.risk}];
+  }));
+  // The calendar template keeps its weekday alignment across simulated years.
+  Object.assign(s,{season:s.season+1,date:'2026-02-20',cash:round2(s.cash+prize),
+    seasonStartPower:Object.fromEntries(grid.map(row=>[row.team.id,row.nextStartPower])),
+    aiTeams:{},teamDp:{},dpTotal:0,regFocus:'current',nextSeasonDpBank:0,atrHistory:[],
+    parts:initialPartsState('none').parts,specEffects:{car1:null,car2:null},tasks:[],
+    lastPriorityDriverId:null,equalizedRevertDriverId:null,driverStats:{},
+    qualifying:{},results:{},points:{},formerDrivers:{},puUsed:1,fitOrders:{},unitCharges:{},
+    activeFeedEvents:[],ledger:[],monopostoSynced:{teams:oldSync.teams,drivers:synced}});
+  ensureDriverAndSyncState(s);
+  for(const t of teamsFor(s)){
+    const ai=s.aiTeams[t.id];
+    const rank=summary.teams.findIndex(v=>v.id===t.id);
+    ai.atrMult=ATR_SCALE_BY_POS[rank];
+    if(t.id!==s.teamId){
+      ai.facilityPhase=previous[t.id]?.facilityPhase||ai.facilityPhase;
+      ai.budget=round2(2.3+(12-rank)*.15+Math.min(2,Math.max(0,previous[t.id]?.budget||0)*.25));
+      ai.weeklyDpBase=round2(3.2+draw(s,t.id,'staff')*1.65);
     }
   }
-  s.dpTotal = 0;
-  s.regFocus = 'current';
-  s.nextSeasonDpBank = 0;
-  s.parts = {};
-  s.specEffects = { car1: null, car2: null };
-  s.tasks = [];
-  s.qualifying = {};
-  s.results = {};
-  s.points = {};
-  s.puUsed = 1;
-
-  // Award off-season Constructor Prize Purse bonus ($8.0M to $18.0M)
-  const bonusCash = championSummary.prizeBonusM || 10.0;
-  s.cash = +(s.cash + bonusCash).toFixed(2);
-  log('season-2-started', { bonusCash, startPower: s.seasonStartPower[s.teamId] });
-  persist();
-  return s;
+  s.ledger.push({date:s.date,type:'season-started',season:s.season,bonusCash:prize});
+  if(original===state) {
+    try {localStorage.setItem(KEY,JSON.stringify(s));}
+    catch { warnStorage(); return original; }
+    storageWarning=false;
+  }
+  Object.assign(original,s);
+  return original;
 }
+export const startSeason2=startNextSeason;
 
 // Returns researched part blueprints that have NOT been manufactured for either car yet
 // and are not currently in the manufacturing queue (triggers Head of Engineering radio banner).

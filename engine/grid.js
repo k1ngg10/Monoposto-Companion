@@ -1,7 +1,7 @@
 import { TEAMS, DRIVERS, DRIVER_POOL, teamById } from '../data/teamsAndDrivers.js?v=grid1';
 
 export const driverIdAllowed = id => DRIVER_POOL.some(d => d.id === id)
-  || (typeof id === 'string' && /^USR[1-9]\d?$/.test(id));
+  || (typeof id === 'string' && /^(?:USR[1-9]\d?|GEN[1-9]\d*x\d{1,2})$/.test(id));
 
 export function checkGrid(grid, roster, player) {
   if (!Array.isArray(grid) || grid.length !== TEAMS.length || new Set(grid).size !== TEAMS.length ||

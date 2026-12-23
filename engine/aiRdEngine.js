@@ -1,27 +1,28 @@
+import { draw, clamp, round2, resetYear, year } from './career.js';
 // AI R&D ENGINE — Background 11-Team R&D Simulation, FIA ATR Wind Tunnel Resets (R7 & R14),
-// Round 16–22 Next-Season Technical Directive Spec Allocation, and Season 2 Rollover.
-import { teamsFor, teamById } from '../data/teamsAndDrivers.js?v=grid1';
+// Round 16–22 Next-Season Technical Directive Spec Allocation, and seasonal rollover.
+import { teamsFor } from '../data/teamsAndDrivers.js?v=grid1';
 import { engineeringPhase } from '../data/facilitiesCatalog.js?v=20261218a';
 
-// Deterministic per-team weekly DP rates and upgrade queues by Constructor Tier
+// Starting factory resources and available research projects by constructor
 export const AI_TEAM_PROFILES = {
-  // Tier 1: Giants (Phase 3 Facilities, +4.2 to +4.8 DP/wk -> +1.50 to +1.85 Car Power in S1)
-  mercedes: { tier: 1, basePhase: 3, weeklyDp: 4.55, s1Ceiling: 8.80, defaultFocus: 'current', queue: ['Underfloor Spec 2', 'Front Wing Spec 2', 'MGU-K Stators', 'Low-Drag Active Aero', 'Venturi Channels'] },
-  redbull:  { tier: 1, basePhase: 3, weeklyDp: 4.65, s1Ceiling: 7.85, defaultFocus: 'current', queue: ['Underfloor Spec 2', 'Sidepod Undercut', '2026 Hybrid PU Spec 2', 'Rear Downforce Beam Wing', 'Lightweight Monocoque'] },
-  ferrari:  { tier: 1, basePhase: 3, weeklyDp: 4.50, s1Ceiling: 7.80, defaultFocus: 'current', queue: ['Front Wing Spec 2', 'Sidepods Spec 2', 'Forged Pistons', 'Venturi Channels', 'Fuel Injection'] },
-  mclaren:  { tier: 1, basePhase: 3, weeklyDp: 4.35, s1Ceiling: 7.75, defaultFocus: 'balanced', queue: ['Underfloor Spec 2', 'Front Wing Endplates', 'Floor Edge Winglets', 'Lightweight Wheel Rims', 'Roll Dampers'] },
+  // Tier 1: Giants
+  mercedes: { tier: 1, basePhase: 3, weeklyDp: 4.55, queue: ['Underfloor Spec 2', 'Front Wing Spec 2', 'MGU-K Stators', 'Low-Drag Active Aero', 'Venturi Channels'] },
+  redbull:  { tier: 1, basePhase: 3, weeklyDp: 4.65, queue: ['Underfloor Spec 2', 'Sidepod Undercut', 'Hybrid PU Spec 2', 'Rear Downforce Beam Wing', 'Lightweight Monocoque'] },
+  ferrari:  { tier: 1, basePhase: 3, weeklyDp: 4.50, queue: ['Front Wing Spec 2', 'Sidepods Spec 2', 'Forged Pistons', 'Venturi Channels', 'Fuel Injection'] },
+  mclaren:  { tier: 1, basePhase: 3, weeklyDp: 4.35, queue: ['Underfloor Spec 2', 'Front Wing Endplates', 'Floor Edge Winglets', 'Lightweight Wheel Rims', 'Roll Dampers'] },
 
-  // Tier 2: Midfield & Works Newcomers (Phase 2 Facilities, +3.4 to +4.1 DP/wk -> +1.25 to +1.55 Car Power in S1)
-  aston:    { tier: 2, basePhase: 2, weeklyDp: 3.85, s1Ceiling: 6.55, defaultFocus: 'balanced', queue: ['Front Wing Spec 1', 'Sidepods Spec 1', 'Underfloor Spec 2', 'Brake Pad Material', 'Wastegate Actuator'] },
-  williams: { tier: 2, basePhase: 2, weeklyDp: 3.65, s1Ceiling: 6.45, defaultFocus: 'balanced', queue: ['Underfloor Spec 1', 'Rear Wing Spec 1', 'Floor Stiffening Stays', 'Engine Cover', 'Gearbox Internals'] },
-  audi:     { tier: 2, basePhase: 2, weeklyDp: 3.80, s1Ceiling: 6.50, defaultFocus: 'next',     queue: ['2026 Hybrid PU Spec 1', 'Air Filter', 'Piston Rings', 'Stators', 'Underfloor Spec 2'] },
-  byd:      { tier: 2, basePhase: 2, weeklyDp: 3.45, s1Ceiling: 6.35, defaultFocus: 'balanced', queue: ['Wing Mirrors', 'Front Wing Spec 1', 'Lightweight ES Cells', 'ES Cooling', 'Sidepods Spec 2'] },
-  porsche:  { tier: 2, basePhase: 2, weeklyDp: 3.90, s1Ceiling: 6.55, defaultFocus: 'next',     queue: ['2026 Hybrid PU Spec 1', 'Underfloor Spec 1', 'Plank Construction', 'Sidepods Spec 2', 'Stators'] },
+  // Tier 2: Midfield & Works Newcomers
+  aston:    { tier: 2, basePhase: 2, weeklyDp: 3.85, queue: ['Front Wing Spec 1', 'Sidepods Spec 1', 'Underfloor Spec 2', 'Brake Pad Material', 'Wastegate Actuator'] },
+  williams: { tier: 2, basePhase: 2, weeklyDp: 3.65, queue: ['Underfloor Spec 1', 'Rear Wing Spec 1', 'Floor Stiffening Stays', 'Engine Cover', 'Gearbox Internals'] },
+  audi:     { tier: 2, basePhase: 2, weeklyDp: 3.80, queue: ['Hybrid PU Spec 1', 'Air Filter', 'Piston Rings', 'Stators', 'Underfloor Spec 2'] },
+  byd:      { tier: 2, basePhase: 2, weeklyDp: 3.45, queue: ['Wing Mirrors', 'Front Wing Spec 1', 'Lightweight ES Cells', 'ES Cooling', 'Sidepods Spec 2'] },
+  porsche:  { tier: 2, basePhase: 2, weeklyDp: 3.90, queue: ['Hybrid PU Spec 1', 'Underfloor Spec 1', 'Plank Construction', 'Sidepods Spec 2', 'Stators'] },
 
-  // Tier 3: Backmarkers (Phase 1 Facilities, +2.6 to +3.1 DP/wk -> +0.95 to +1.22 Car Power in S1)
-  cadillac: { tier: 3, basePhase: 1, weeklyDp: 2.85, s1Ceiling: 5.22, defaultFocus: 'next',     queue: ['Wing Mirrors', 'Plank Construction', 'Brake Calipers', 'Front Wing Spec 1', 'Underfloor Spec 1'] },
-  haas:     { tier: 3, basePhase: 1, weeklyDp: 2.75, s1Ceiling: 5.18, defaultFocus: 'balanced', queue: ['Plank Construction', 'Nose Structure', 'Air Filter', 'Rear Wing Spec 1', 'Sidepods Spec 1'] },
-  bmw:      { tier: 3, basePhase: 1, weeklyDp: 3.05, s1Ceiling: 5.25, defaultFocus: 'next',     queue: ['Front Wing Spec 1', 'Spark Plugs', 'Control Electronics', 'Underfloor Spec 1', 'Engine Cover'] }
+  // Tier 3: Backmarkers
+  cadillac: { tier: 3, basePhase: 1, weeklyDp: 2.85, queue: ['Wing Mirrors', 'Plank Construction', 'Brake Calipers', 'Front Wing Spec 1', 'Underfloor Spec 1'] },
+  haas:     { tier: 3, basePhase: 1, weeklyDp: 2.75, queue: ['Plank Construction', 'Nose Structure', 'Air Filter', 'Rear Wing Spec 1', 'Sidepods Spec 1'] },
+  bmw:      { tier: 3, basePhase: 1, weeklyDp: 3.05, queue: ['Front Wing Spec 1', 'Spark Plugs', 'Control Electronics', 'Underfloor Spec 1', 'Engine Cover'] }
 };
 
 // New entrants share a development curve with an existing team in their tier.
@@ -53,8 +54,7 @@ export const REG_FOCUS_MODES = {
     short: '100% Current / 0% Next Spec',
     currentShare: 1.0,
     nextShare: 0.0,
-    launchBonusDp: 0,
-    desc: 'All weekly R&D and wind-tunnel output goes into current-season Car Power. Suffers the full −1.20 Car Power FIA Technical Directive part ban entering next season.'
+    desc: 'Maximise current development. No preparation for the next rules cycle.'
   },
   balanced: {
     id: 'balanced',
@@ -62,8 +62,7 @@ export const REG_FOCUS_MODES = {
     short: '50% Current / 50% Next Spec',
     currentShare: 0.5,
     nextShare: 0.5,
-    launchBonusDp: 10,
-    desc: 'Splits R&D 50/50 between current-season upgrades and next-season Technical Directive adaptation, shielding ~50% of banned-part losses (+0.10 launch bonus).'
+    desc: 'Split weekly research between this car and next season.'
   },
   next: {
     id: 'next',
@@ -71,20 +70,21 @@ export const REG_FOCUS_MODES = {
     short: '0% Current / 100% Next Spec',
     currentShare: 0.0,
     nextShare: 1.0,
-    launchBonusDp: 30,
-    desc: 'Freezes current-season Car Power upgrades after Round 16 to channel 100% of wind-tunnel RP/DP into next season, fully shielding part bans and granting a +0.30 Car Power launch bonus.'
+    desc: 'Prioritise next season, keeping a quarter of current research income.'
   }
 };
 
 export function ensureAiState(state) {
   if (!state) return;
   if (!state.season) state.season = 1;
+  state.seed ??= Math.floor(Math.random()*2147483647);
   if (!state.seasonHistory) state.seasonHistory = [];
   if (!state.teamDp || typeof state.teamDp !== 'object') state.teamDp = {};
   if (!state.seasonStartPower || typeof state.seasonStartPower !== 'object') {
     state.seasonStartPower = {};
     for (const t of teamsFor(state)) state.seasonStartPower[t.id] = t.carPower;
   }
+  for(const t of teamsFor(state))state.seasonStartPower[t.id]??=t.carPower;
   if (!state.regFocus) state.regFocus = 'current';
   if (typeof state.nextSeasonDpBank !== 'number') state.nextSeasonDpBank = 0;
   if (!state.atrHistory) state.atrHistory = [];
@@ -94,7 +94,7 @@ export function ensureAiState(state) {
   }
 
   for (const t of teamsFor(state)) {
-    const prof = AI_TEAM_PROFILES[t.id] || { tier: 2, basePhase: 2, weeklyDp: 3.5, s1Ceiling: t.carPower + 1.4, defaultFocus: 'balanced', queue: ['Aero Package'] };
+    const prof = AI_TEAM_PROFILES[t.id] || { tier: 2, basePhase: 2, weeklyDp: 3.5, queue: ['Aero Package'] };
     if (typeof state.teamDp[t.id] !== 'number') state.teamDp[t.id] = 0;
     if (!state.aiTeams[t.id]) {
       // Initial pre-Round-7 ATR multiplier by baseline Car Power tier
@@ -128,7 +128,7 @@ export function isRegAdaptationUnlocked(state) {
   return loggedRoundsCount(state) >= 15 || (state?.date && state.date >= '2026-10-05');
 }
 
-// Protection percentage (0% to 100%) against the -1.20 Car Power (120 DP) annual FIA Technical Directive part ban
+// Next-year development readiness reaches 100% at 90 banked DP.
 export function regulationProtectionPct(state, teamId) {
   ensureAiState(state);
   const bank = teamId === state.teamId
@@ -141,7 +141,17 @@ export function regulationProtectionPct(state, teamId) {
 export function tickAiTeamsRd(state) {
   ensureAiState(state);
   const regOpen = isRegAdaptationUnlocked(state);
-  const season = state.season || 1;
+  const ids=teamsFor(state).map(t=>t.id);
+  const scores=Object.fromEntries(ids.map(id=>[id,0]));
+  for(const race of Object.values(state.results)){
+    for(const [driver,pos] of Object.entries(race.entries)){
+      const team=race.seats?.[driver]?.split('.')[0]||state.roster.find(d=>d.id===driver)?.team;
+      if(team in scores && pos<=10 && pos>0) scores[team]+=[0,25,18,15,12,10,8,6,4,2,1][pos]+Number(race.fastestLap===driver);
+    }
+  }
+  const rating=id=>state.seasonStartPower[id]+(id===state.teamId?state.dpTotal:state.teamDp[id])/100;
+  const powerRank=[...ids].sort((a,b)=>rating(b)-rating(a)),leader=rating(powerRank[0]);
+  const ranking=[...powerRank].sort((a,b)=>scores[b]-scores[a]);
 
   for (const t of teamsFor(state)) {
     const ai = state.aiTeams[t.id];
@@ -162,40 +172,62 @@ export function tickAiTeamsRd(state) {
       continue;
     }
 
-    // After Round 16 (Singapore), AI teams automatically adopt their strategic regulation focus
-    // (Contenders in top 3 stay 'current' or 'balanced'; midfield/backmarkers shift to 'balanced' or 'next')
-    if (regOpen && ai.regFocus === 'current' && prof.defaultFocus !== 'current') {
-      ai.regFocus = prof.defaultFocus;
+    // A finite budget buys a project. Only completed parts deliver performance.
+    const roll = key => draw(state,t.id,ai.week,key);
+    ai.week=(ai.week||0)+1;
+    const power=state.seasonStartPower[t.id]+state.teamDp[t.id]/100;
+    const deficit=Math.max(0,leader-power);
+    const position=ranking.indexOf(t.id)+1;
+    const behind=position>powerRank.indexOf(t.id)+2;
+    const overhaul=resetYear(year(state)+1);
+    ai.budget=round2((ai.budget??3)+.29+.045*ai.facilityPhase+.012*(12-position));
+    if(regOpen && (!ai.decided || ai.decisionPos-position>=3 || position-ai.decisionPos>=3)) {
+      const fight=position<=3 || (position>1 && scores[ranking[position-2]]-scores[t.id]<=12);
+      const priority=(overhaul?.38:.1)+(fight?-.33:.16)+deficit*.09+roll('plan')*.57;
+      ai.regFocus=priority>.85?'next':priority>.43?'balanced':'current';
+      ai.decided=true;
+      ai.decisionPos=position;
     }
-
-    const mode = regOpen ? (REG_FOCUS_MODES[ai.regFocus] || REG_FOCUS_MODES.current) : REG_FOCUS_MODES.current;
-    const phaseBoost = ai.facilityPhase === 3 ? 1.08 : ai.facilityPhase === 2 ? 1.0 : 0.92;
-    const rawWeeklyDp = ai.weeklyDpBase * (ai.atrMult || 1.0) * phaseBoost;
-
-    let currentDpGain = rawWeeklyDp * mode.currentShare;
-    const nextDpGain = rawWeeklyDp * mode.nextShare * 3.1; // Scales across the 7 post-Singapore weeks toward 90 DP protection cap
-
-    // Enforce Season 1 Constructor Tier Ceiling so Backmarkers (4.0) cannot overtake Giants (6.0-7.0) in Season 1
-    const startBase = state.seasonStartPower?.[t.id] ?? t.carPower;
-    const currentPower = startBase + (state.teamDp[t.id] || 0) / 100;
-    const ceiling = season === 1 ? prof.s1Ceiling : Math.min(9.6, startBase + 1.95);
-
-    if (currentPower + currentDpGain / 100 > ceiling) {
-      currentDpGain = Math.max(0, (ceiling - currentPower) * 100);
+    const mode=REG_FOCUS_MODES[ai.regFocus]||REG_FOCUS_MODES.current;
+    const investment=regOpen?mode.nextShare:0;
+    const pace=(ai.weeklyDpBase*.5+2)*ai.atrMult*(.82+.085*ai.facilityPhase);
+    ai.nextSeasonDpBank=round2(ai.nextSeasonDpBank+investment*pace*2.9);
+    ai.rate=round2(pace*(1-investment));
+    if(!ai.rate){ai.activeUpgrade='Next car programme';continue;}
+    if(!ai.project){
+      if(ai.facilityPhase<3 && ai.budget>5 && !regOpen && roll('factory')<.3){
+        ai.facilityPhase++;ai.budget=round2(ai.budget-3.2);
+      }
+      const dnfs=Object.values(state.results).slice(-4).reduce((n,r)=>
+        n+Object.entries(r.incidents||{}).filter(([id,c])=>
+          r.seats?.[id]?.startsWith(t.id+'.')&&['mechanical','electrical'].includes(c)).length,0);
+      const reliability=dnfs>0 && roll('wear')<.72;
+      const bold=!reliability && (behind||deficit>1.25||roll('attack')<.2) && !regOpen;
+      const size=reliability?13:bold?25:15;
+      const cost=reliability?1.08:bold?2.75:1.48;
+      if(ai.budget<cost){ai.rate=0;ai.activeUpgrade='Saving for tooling';continue;}
+      const name=reliability?'Thermal protection':prof.queue[Math.floor(roll('part')*prof.queue.length)];
+      ai.budget=round2(ai.budget-cost);
+      ai.project={name,kind:reliability?'Durability':bold?'Attack':'Standard',size,done:0,cost};
     }
-
-    state.teamDp[t.id] = +((state.teamDp[t.id] || 0) + currentDpGain).toFixed(2);
-    if (regOpen) {
-      ai.nextSeasonDpBank = +((ai.nextSeasonDpBank || 0) + nextDpGain).toFixed(1);
-    }
-
-    // Advance background upgrade queue label for the R&D Spy Table
-    ai.upgradeProg = (ai.upgradeProg || 0) + rawWeeklyDp;
-    if (ai.upgradeProg >= 26) {
-      ai.upgradeProg -= 26;
-      ai.upgradeIdx = ((ai.upgradeIdx || 0) + 1) % prof.queue.length;
-      ai.activeUpgrade = prof.queue[ai.upgradeIdx];
-    }
+    const p=ai.project;
+    p.done=round2(p.done+ai.rate*(.87+roll('pace')*.26));
+    ai.activeUpgrade=p.name+' · '+Math.min(100,Math.floor(100*p.done/p.size))+'%';
+    if(p.done<p.size)continue;
+    const risk=(p.kind==='Attack'?.27:.14)-.026*ai.facilityPhase;
+    const result=roll('test');
+    const failed=result<risk, breakthrough=result>.86;
+    const yieldFactor=failed?0:breakthrough?1.52:1;
+    // Diminishing returns depend on current power, never on the badge.
+    const gain=round2(Math.min(Math.max(0,(9.8-power)*100),p.size*yieldFactor*
+      (p.kind==='Durability'?.55:p.kind==='Attack'?1.29:1)*clamp(1.18-(power-5)*.13,.34,1.25)));
+    if(!failed && p.kind==='Durability')ai.reliability=Math.min(.18,(ai.reliability||0)+.06);
+    ai.lastBuild=p.name+' · '+(failed?'Failed':breakthrough?'Breakthrough':'Fitted')+' +'+gain+' DP';
+    state.teamDp[t.id]=round2(state.teamDp[t.id]+gain);
+    ai.builds=(ai.builds||0)+1;
+    ai.failures=(ai.failures||0)+Number(failed);
+    ai.project=null;
+    ai.activeUpgrade='Evaluating next package';
   }
 }
 
@@ -232,36 +264,27 @@ export function recalculateAtrMultipliers(state, round, orderedConstructors) {
   return summary;
 }
 
-// Computes the End-of-Season FIA Technical Directive Part-Ban adjustment for all 12 teams
+// Stable launch predictions. Ordinary winters retain the ranking advantage,
+// major rule changes give adaptation and engineering variance more weight.
 export function computeSeason2Preview(state) {
   ensureAiState(state);
-  const DIRECTIVE_BASE_DROP = 1.20; // -1.20 Car Power from banned aero/underbody elements entering 2027
-  const rows = teamsFor(state).map(t => {
-    const startPower = state.seasonStartPower?.[t.id] ?? t.carPower;
-    const dp = t.id === state.teamId ? (state.dpTotal || 0) : (state.teamDp[t.id] || 0);
-    const endingPower = +(startPower + dp / 100).toFixed(2);
-    const focusId = t.id === state.teamId ? (state.regFocus || 'current') : (state.aiTeams[t.id]?.regFocus || 'current');
-    const mode = REG_FOCUS_MODES[focusId] || REG_FOCUS_MODES.current;
-    const protPct = regulationProtectionPct(state, t.id);
-    const mitigatedDrop = +(DIRECTIVE_BASE_DROP * (1 - (protPct / 100) * 0.85)).toFixed(2);
-    const launchBonus = +(mode.launchBonusDp / 100).toFixed(2);
-    const rawNextPower = endingPower - mitigatedDrop + launchBonus;
-    // Clamp Season 2 starting baseline between 4.00 and 8.50
-    const nextStartPower = +Math.max(4.00, Math.min(8.50, rawNextPower)).toFixed(2);
-    const nextMonopostoInt = Math.floor(nextStartPower);
-
-    return {
-      team: t,
-      startPower,
-      endingPower,
-      protPct,
-      focusLabel: mode.short,
-      mitigatedDrop,
-      launchBonus,
-      nextStartPower,
-      nextMonopostoInt
-    };
-  }).sort((a, b) => b.nextStartPower - a.nextStartPower);
-
-  return rows;
+  const major=resetYear(year(state)+1);
+  const rows=teamsFor(state).map(team=>{
+    const mine=team.id===state.teamId, ai=state.aiTeams[team.id];
+    const startPower=state.seasonStartPower[team.id]??team.carPower;
+    const endingPower=Math.min(10,round2(startPower+(mine?state.dpTotal:state.teamDp[team.id])/100));
+    const protPct=regulationProtectionPct(state,team.id);
+    const focusLabel=REG_FOCUS_MODES[mine?state.regFocus:ai.regFocus]?.short || 'Current';
+    const variance=(draw(state,team.id,'aero')+draw(state,team.id,'engine')-1)*(major?2.6:.78);
+    const score=(endingPower-6)*(major?.24:.81)+protPct/100*(major?1.7:.74)+variance;
+    return {team,startPower,endingPower,protPct,focusLabel,score};
+  });
+  const mean=rows.reduce((v,row)=>v+row.score,0)/rows.length;
+  rows.sort((a,b)=>b.score-a.score);
+  return rows.map((row,i)=>{
+    // Rebase the whole grid each winter, preserving an attainable midfield.
+    const nextStartPower=round2(clamp(5.4+(row.score-mean)*.79+(5.5-i)*.115,3.65,7.95));
+    return {...row,nextStartPower,mitigatedDrop:round2(row.endingPower-nextStartPower),
+      launchBonus:0,nextMonopostoInt:Math.floor(nextStartPower)};
+  });
 }

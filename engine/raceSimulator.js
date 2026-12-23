@@ -1,3 +1,5 @@
+import { isMechanical, causes, seatMap, wearFactors, settleUnits } from './powerUnits.js';
+import { teamTruePower } from './store.js?v=career2';
 // RACE ENGINE — Full 24-Driver Qualifying & Grand Prix Classification, Official F1 Points,
 // FIA Prize Purse & Telemetry RP, Fan Rating Progression, R7/R14 ATR Resets, and
 // Deterministic 24-Driver Speed & Risk Evolution.
@@ -5,8 +7,8 @@ import { CALENDAR } from '../data/calendar2026.js?v=20261022m';
 import { teamsFor, activeDrivers, driversOfTeam, teamById, driverById } from '../data/teamsAndDrivers.js?v=grid1';
 import { computeSponsorEconomy } from '../data/sponsorsAndEngines.js?v=grid1';
 import { facilityEconomyStats, hasFacilityNode } from '../data/facilitiesCatalog.js?v=20261218a';
-import { recalculateAtrMultipliers } from './aiRdEngine.js?v=grid1';
-import { log, ensureDriverAndSyncState, teamMonopostoPower } from './store.js?v=grid1';
+import { recalculateAtrMultipliers } from './aiRdEngine.js?v=career2';
+import { log, ensureDriverAndSyncState, teamMonopostoPower } from './store.js?v=career2';
 
 export const POINTS_TABLE = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 export const pointsFor = (pos, isFastestLap = false) => {
@@ -60,7 +62,7 @@ function nonPointsClassificationReward(pos) {
 // Depletes active temporary Spec Upgrade effects by 1 race as rival teams catch up
 export function depleteSpecUpgradeEffects(state) {
   if (!state.specEffects || typeof state.specEffects !== 'object') return [];
-  const [d1, d2] = driversOfTeam(state.teamId, state);
+  const [d1,d2]=driversOfTeam(state.teamId,state);
   const events = [];
 
   for (const [slot, drv] of [['car1', d1], ['car2', d2]]) {
@@ -128,8 +130,10 @@ export function evaluateDriverEvolution(state, upToRound) {
     // --- 1. DRIVER SPEED (Momentum Form: Hot Streak +1 / Cold Slump -1) ---
     let newSpeedDelta = 0;
     let newSpeedReason = '';
-    if (has3Races) {
-      const finishes = last3Rounds.map(r => state.results[r]?.entries?.[drv.id] ?? null);
+    const performanceRounds = loggedRounds.filter(r=>drv.id in state.results[r].entries &&
+      !isMechanical(state.results[r].incidents?.[drv.id])).slice(-3);
+    if (performanceRounds.length===3) {
+      const finishes = performanceRounds.map(r => state.results[r]?.entries?.[drv.id] ?? null);
       const allHot = finishes.every(pos => pos !== null && pos <= Math.max(1, expTop - 3));
       const allCold = !isProtected && finishes.every(pos => pos === null || pos >= Math.min(24, expBottom + 4));
 
@@ -151,7 +155,7 @@ export function evaluateDriverEvolution(state, upToRound) {
     // Check High-Risk Crash Cooldown first: if Risk >= 7 and 2+ DNFs in last 3 races
     const recentDnfs = last3Rounds.filter(r => {
       const entries = state.results[r]?.entries;
-      return entries && (drv.id in entries) && entries[drv.id] === null;
+      return !isMechanical(state.results[r].incidents?.[drv.id]) && entries && (drv.id in entries) && entries[drv.id] === null;
     }).length;
 
     const currentEffectiveRisk = (ds.baseRisk || drv.risk) + prevRiskDelta;
@@ -178,6 +182,9 @@ export function evaluateDriverEvolution(state, upToRound) {
       let lostLast3H2H = false;
       if (has3Races && mate) {
         lostLast3H2H = last3Rounds.every(r => {
+          const seats=state.results[r].seats;
+          if(seats&&seats[drv.id]?.split('.')[0]!==seats[mate.id]?.split('.')[0])return false;
+          if([drv,mate].some(d=>isMechanical(state.results[r].incidents?.[d.id])))return false;
           const myPos = state.results[r]?.entries?.[drv.id] ?? 99;
           const matePos = state.results[r]?.entries?.[mate.id] ?? 99;
           return myPos > matePos;
@@ -220,6 +227,7 @@ export function evaluateDriverEvolution(state, upToRound) {
 export function logResult(state, round, entries, conditions, laps, extras = {}) {
   ensureDriverAndSyncState(state);
   const previous = state.results[round];
+  const lineup=previous?.seats||seatMap(state);
   const isFirstLogForRound = !previous;
 
   // Reverse previous points, cash and Fan Rating. RP is adjusted by the net difference below.
@@ -246,14 +254,14 @@ export function logResult(state, round, entries, conditions, laps, extras = {}) 
     if (pts > 0) {
       state.points[driverId] = (state.points[driverId] || 0) + pts;
     }
-    const drv = driverById(driverId, state);
-    if (drv && drv.team === state.teamId) {
+    if (lineup[driverId]?.split('.')[0] === state.teamId) {
       playerPointsScored += pts;
     }
   }
 
   // 2. Compute Player Team FIA Prize Cash & Telemetry RP
-  const [d1, d2] = driversOfTeam(state.teamId, state);
+  const [d1,d2]=Object.keys(lineup).filter(id=>lineup[id].startsWith(state.teamId+'.'))
+    .map(id=>state.formerDrivers?.[id]||driverById(id,state));
   const pos1 = d1 ? (entries[d1.id] ?? null) : null;
   const pos2 = d2 ? (entries[d2.id] ?? null) : null;
 
@@ -275,7 +283,7 @@ export function logResult(state, round, entries, conditions, laps, extras = {}) 
   // Evaluate Active Sponsor Weekend Goal
   const spEcon = computeSponsorEconomy(state.teamId, state.activeSponsors);
   const facStats = facilityEconomyStats(state);
-  const teamPwr = teamMonopostoPower(state.teamId, state);
+  const teamPwr = Math.floor(previous?.power?.[state.teamId]??teamMonopostoPower(state.teamId, state));
   const [expTop] = expectedDriverBand(teamPwr);
   const bestPos = Math.min(pos1 || 99, pos2 || 99);
   const targetPos = teamPwr >= 6 ? 5 : teamPwr === 5 ? 10 : 14;
@@ -360,7 +368,15 @@ export function logResult(state, round, entries, conditions, laps, extras = {}) 
     state.date = calRace.sun;
   }
 
+  const incidents={};
+  for(const [id,pos] of Object.entries(entries)) if(pos===null){
+    const cause=extras.incidents?.[id]??previous?.incidents?.[id];
+    incidents[id]=Object.hasOwn(causes,cause)?cause:'unknown';
+  }
   state.results[round] = {
+    incidents, seats:lineup,
+    power:previous?.power||Object.fromEntries(teamsFor(state).map(t=>[t.id,teamTruePower(t.id,state)])),
+    wear:previous?.wear||wearFactors(state),
     entries,
     gaps,
     fastestLap,
@@ -370,6 +386,7 @@ export function logResult(state, round, entries, conditions, laps, extras = {}) 
     rewards
   };
 
+  const units=settleUnits(state);
   // 4. Deplete temporary Spec Upgrade boosts (1-2 races for lower teams, 2-3 for top teams) & evaluate 24-Driver Evolution
   const specEvents = isFirstLogForRound ? depleteSpecUpgradeEffects(state) : [];
   const evoShifts = evaluateDriverEvolution(state, Math.max(...Object.keys(state.results).map(Number)));
@@ -391,6 +408,7 @@ export function logResult(state, round, entries, conditions, laps, extras = {}) 
   });
 
   return {
+    units,
     rpGained: totalRp,
     cashGainedM: totalCashM,
     fanDelta: appliedFanDelta,
@@ -410,8 +428,11 @@ function finishCounts(state, driverId) {
   return counts;
 }
 
-export function driverStandings(state) {
-  const list = activeDrivers(state);
+export function driverStandings(state, includeDeparted=false) {
+  const list = [...activeDrivers(state)];
+  if(includeDeparted)for(const d of Object.values(state.formerDrivers||{})){
+    if(!list.some(m=>m.id===d.id)&&Object.values(state.results).some(r=>d.id in r.entries))list.push(d);
+  }
   return list.map(d => ({
     driver: d,
     points: state.points?.[d.id] || 0,
@@ -429,11 +450,13 @@ export function constructorStandings(state) {
     totals[t.id] = 0;
     counts[t.id] = new Array(24).fill(0);
   }
-  for (const d of activeDrivers(state)) {
-    totals[d.team] = (totals[d.team] || 0) + (state.points?.[d.id] || 0);
-    const c = finishCounts(state, d.id);
-    const t = counts[d.team] || (counts[d.team] = new Array(24).fill(0));
-    for (let i = 0; i < 24; i++) t[i] += c[i];
+  for(const race of Object.values(state.results)){
+    for(const [id,pos] of Object.entries(race.entries)){
+      const team=race.seats?.[id]?.split('.')[0]||driverById(id,state)?.team;
+      if(!Object.hasOwn(totals,team))continue;
+      totals[team]+=pointsFor(pos,race.fastestLap===id);
+      if(pos)counts[team][pos-1]++;
+    }
   }
   return Object.entries(totals).map(([teamId, points]) => ({
     team: teamById(teamId),

@@ -1,17 +1,18 @@
+import {renderGarage,renderHistory} from './views/CareerView.js';
 // Entry point + hash router. No save → championship creation; save → Matrix.
-import { hasSave, getState, wipe, recoveryJSON, exportJSON, importJSON } from './engine/store.js?v=grid1';
+import { hasSave, getState, wipe, recoveryJSON, exportJSON, importJSON } from './engine/store.js?v=career2';
 import { applyTheme } from './engine/themeEngine.js?v=grid1';
-import { openDeleteConfirmModal } from './views/shared.js?v=grid1';
-import { render as StartWizard } from './views/StartWizardView.js?v=grid1';
-import { render as ChampionshipMatrix } from './views/ChampionshipMatrixView.js?v=grid1';
-import { render as HQ, stop as stopClock } from './views/HqDashboardView.js?v=grid1';
-import { render as RaceWeekend } from './views/RaceWeekendView.js?v=grid1';
-import { render as ResearchDev } from './views/ResearchDevView.js?v=grid1';
-import { render as Facilities } from './views/FacilitiesView.js?v=grid1';
-import { render as Standings } from './views/StandingsView.js?v=grid1';
-import { render as DevGraph } from './views/DevGraphView.js?v=grid1';
-import { render as SponsorsStaff } from './views/SponsorsStaffView.js?v=grid1';
-import { render as DriverMarket } from './views/DriverMarketView.js?v=grid1';
+import { openDeleteConfirmModal } from './views/shared.js?v=career2';
+import { render as StartWizard } from './views/StartWizardView.js?v=career2';
+import { render as ChampionshipMatrix } from './views/ChampionshipMatrixView.js?v=career2';
+import { render as HQ, stop as stopClock } from './views/HqDashboardView.js?v=career2';
+import { render as RaceWeekend } from './views/RaceWeekendView.js?v=career2';
+import { render as ResearchDev } from './views/ResearchDevView.js?v=career2';
+import { render as Facilities } from './views/FacilitiesView.js?v=career2';
+import { render as Standings } from './views/StandingsView.js?v=career2';
+import { render as DevGraph } from './views/DevGraphView.js?v=career2';
+import { render as SponsorsStaff } from './views/SponsorsStaffView.js?v=career2';
+import { render as DriverMarket } from './views/DriverMarketView.js?v=career2';
 
 // A blocked image host should not leave either team without a badge.
 document.addEventListener('error', event => {
@@ -22,6 +23,7 @@ document.addEventListener('error', event => {
 }, true);
 
 const ROUTES = {
+  garage: renderGarage, history: renderHistory,
   start: StartWizard, matrix: ChampionshipMatrix, hq: HQ, race: RaceWeekend, rd: ResearchDev,
   facilities: Facilities, standings: Standings, devgraph: DevGraph,
   sponsors: SponsorsStaff, market: DriverMarket

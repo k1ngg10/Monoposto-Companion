@@ -11,9 +11,9 @@ const storage = {
   removeItem: () => { stored = null; }
 };
 Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true });
-const store = await import('../engine/store.js?v=grid1');
-const { advance, canAdvanceCalendar } = await import('../engine/timeEngine.js?v=grid1');
-const { logResult, logQualifying } = await import('../engine/raceSimulator.js?v=grid1');
+const store = await import('../engine/store.js?v=career2');
+const { advance, canAdvanceCalendar } = await import('../engine/timeEngine.js?v=career2');
+const { logResult, logQualifying } = await import('../engine/raceSimulator.js?v=career2');
 
 function fresh(teamId = 'porsche') {
   return store.newSave({

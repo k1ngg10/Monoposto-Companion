@@ -1,3 +1,4 @@
+import {resetYear} from '../engine/career.js';
 // CHAMPIONSHIP MATRIX — 12 Teams & 24 Drivers Performance Matrix.
 // Includes:
 // 1. Two-State Monoposto Slider Diff & Sync Tracker (state.monopostoSynced vs Live Target)
@@ -15,24 +16,24 @@ import {
   driverLiveStats,
   getMonopostoDiffs,
   confirmMonopostoSync
-} from '../engine/store.js?v=grid1';
+} from '../engine/store.js?v=career2';
 import {
   ensureAiState,
   isRegAdaptationUnlocked,
   regulationProtectionPct,
   REG_FOCUS_MODES
-} from '../engine/aiRdEngine.js?v=grid1';
-import { constructorStandings } from '../engine/raceSimulator.js?v=grid1';
-import { contractWindowReport } from '../engine/driverMarketEngine.js?v=grid1';
-import { prettyDate, daysBetween } from '../engine/timeEngine.js?v=grid1';
-import { openDriverDossierModal } from './shared.js?v=grid1';
+} from '../engine/aiRdEngine.js?v=career2';
+import { constructorStandings } from '../engine/raceSimulator.js?v=career2';
+import { contractWindowReport } from '../engine/driverMarketEngine.js?v=career2';
+import { prettyDate, daysBetween } from '../engine/timeEngine.js?v=career2';
+import { openDriverDossierModal } from './shared.js?v=career2';
 
 let matrixViewMode = 'all'; // 'all' | 'sliders' | 'rdspy'
 
 const ATR_MILESTONES = [
   { round: 7,  label: 'First ATR Wind Tunnel Reset' },
   { round: 14, label: 'Second ATR Wind Tunnel Reset' },
-  { round: 16, label: '2027 Technical Directive & Spec Split' }
+  { round: 16, label: 'Next season research opens' }
 ];
 
 function logoHTML(team) {
@@ -273,7 +274,7 @@ export function render(root) {
     tableHTML = `
       <div class="mx-mode-banner">
         <div>
-          <b>12-TEAM ENGINEERING &amp; BACKGROUND R&amp;D SPY TELEMETRY</b> — Tracks every constructor's HQ Facility Phase, FIA Wind Tunnel ATR multiplier, weekly DP output, true fractional Car Power, and Season-2 Technical Directive protection.
+          <b>RIVAL DEVELOPMENT</b> · Weekly work advances a project. The car gains power only when a package succeeds. Attack projects take longer and fail more often. Durability reduces wear. The last test result appears below each budget.
         </div>
       </div>
       <div class="mx-table-scroll">
@@ -284,7 +285,7 @@ export function render(root) {
             <th class="c">TRUE POWER<br><span class="mx-th-sub">START → LIVE</span></th>
             <th>FACILITY PHASE &amp;<br>ATR MULTIPLIER</th>
             <th>ACTIVE R&amp;D UPGRADE<br>&amp; WEEKLY DP RATE</th>
-            <th>2027 SPEC FOCUS &amp;<br>DIRECTIVE SHIELD</th>
+            <th>NEXT CAR &amp;<br>RESEARCH</th>
           </tr></thead>
           <tbody>
           ${ordered.map((t, i) => {
@@ -295,7 +296,7 @@ export function render(root) {
             const protPct = regulationProtectionPct(s, t.id);
             const isMe = t.id === s.teamId;
             const activeTask = isMe ? (s.tasks.find(x => x.kind === 'research' || x.kind === 'manufacture')?.label || 'Player R&D Queue') : (ai.activeUpgrade || 'Wind Tunnel Spec');
-            const wkRate = isMe ? 'Player R&D + RP' : `+${(ai.weeklyDpBase * (ai.atrMult || 1.0)).toFixed(1)} DP/wk`;
+            const wkRate = isMe ? 'Player R&D + RP' : `+${(ai.rate ?? ai.weeklyDpBase * (ai.atrMult || 1.0)).toFixed(1)} DP/wk`;
             const focusMode = REG_FOCUS_MODES[isMe ? (s.regFocus || 'current') : (ai.regFocus || 'current')] || REG_FOCUS_MODES.current;
 
             return `<tr class="${isMe ? 'me' : ''}">
@@ -322,11 +323,12 @@ export function render(root) {
               </td>
               <td>
                 <div style="font-family:'F1DisplayBold',sans-serif;font-size:.82rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${activeTask}</div>
-                <div style="font-size:.75rem;color:var(--green);white-space:nowrap">${wkRate}</div>
+                <div style="font-size:.75rem;color:var(--green);white-space:nowrap">${wkRate}${!isMe && ai.budget!=null?` · $${ai.budget.toFixed(2)}M · ${ai.project?.kind||'Planning'}`:''}</div>
+                ${!isMe && ai.lastBuild?`<div style="font-size:.73rem;color:var(--dim)">${ai.lastBuild}</div>`:''}
               </td>
               <td>
                 <div style="font-size:.78rem;color:#d8d8dd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${focusMode.short}</div>
-                <div style="font-size:.74rem;color:${protPct > 0 ? 'var(--gold)' : 'var(--dim)'};white-space:nowrap">2027 Part-Ban Shield: <b>${protPct}%</b></div>
+                <div style="font-size:.74rem;color:${protPct > 0 ? 'var(--gold)' : 'var(--dim)'};white-space:nowrap">Preparation: <b>${protPct}%</b></div>
               </td>
             </tr>`;
           }).join('')}
@@ -336,7 +338,7 @@ export function render(root) {
     `;
   }
 
-  const seasonYear = (s.season || 1) === 1 ? '2026' : '2027';
+  const seasonYear = 2025 + (s.season || 1);
   const raceReady = s.date >= next.sat;
   const daysToQuali = raceReady ? 0 : daysBetween(s.date, next.sat);
 
@@ -412,11 +414,11 @@ export function render(root) {
 
         <div class="mx-panel">
           <div class="mx-rail-title">FIA ATR WIND TUNNEL RESET &amp; REGULATION TRACKER</div>
-          <div class="mx-rail-note">Your Current Wind Tunnel ATR Allocation: <b style="color:#fff">${playerAtr}%</b> · 2027 Directive Shield: <b style="color:var(--gold)">${regulationProtectionPct(s, s.teamId)}%</b></div>
+          <div class="mx-rail-note">Your Current Wind Tunnel ATR Allocation: <b style="color:#fff">${playerAtr}%</b> · Next car preparation: <b style="color:var(--gold)">${regulationProtectionPct(s, s.teamId)}%</b></div>
           <div class="mx-atr">${atrCards}</div>
           <div class="mx-reg-box" style="margin-top:12px;padding-top:12px;border-top:1px solid #25252e">
             <div style="font-family:'F1DisplayBold',sans-serif;font-size:.72rem;letter-spacing:.1em;color:var(--dim);margin-bottom:6px">
-              2027 FIA TECHNICAL DIRECTIVE R&amp;D ALLOCATION ${regUnlocked ? '<span style="color:var(--green)">(UNLOCKED)</span>' : '<span style="color:var(--gold)">(UNLOCKS AT R16 SINGAPORE)</span>'}
+              ${seasonYear+1} CAR DEVELOPMENT ${resetYear(seasonYear+1)?'· MAJOR RESET':''} ${regUnlocked ? '<span style="color:var(--green)">(UNLOCKED)</span>' : '<span style="color:var(--gold)">(UNLOCKS AT R16 SINGAPORE)</span>'}
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
               ${Object.values(REG_FOCUS_MODES).map(mode => `
@@ -427,6 +429,7 @@ export function render(root) {
             </div>
             <div style="font-size:.76rem;color:var(--dim);margin-top:6px;line-height:1.4">
               ${(REG_FOCUS_MODES[s.regFocus || 'current'] || REG_FOCUS_MODES.current).desc}
+              ${resetYear(seasonYear+1)?'A major simulated rule change puts extra weight on new research.':'Major simulated rule changes start in 2030 and recur every four seasons.'}
             </div>
           </div>
         </div>
@@ -437,7 +440,7 @@ export function render(root) {
           <div class="mx-radar-cols">
             <div>
               <div class="mx-radar-h bad">● RETIREMENT WATCH</div>
-              <div class="mx-radar-sub">RULE 1 — Arms after Round 8 for age 35+ veterans outside Top 10 / Car Power &lt; 6</div>
+              <div class="mx-radar-sub">RULE 1 — From round 8 · Age and results against teammates</div>
               ${radarList(retirees, loggedRounds < 8 ? `Arms at Round 8 (${8 - loggedRounds} rounds to go).` : 'No veteran meets the Rule 1 triggers.')}
             </div>
             <div>

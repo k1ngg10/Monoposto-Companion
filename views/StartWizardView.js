@@ -3,8 +3,8 @@
 // Step 2: Power Unit lock-in card (deducts Works In-House Cap Allocation or Customer Engine Contract from Day 1 Signing Cash).
 // Step 3: Owner Background, 4 Sponsor cards (with inverse Upfront Base vs Weekly Cashflow trade-offs & high-contrast logo wells),
 //         and the 3 F1 My Team Starting Baseline Toggles (Facilities, Car Development, Cash Reserves).
-import { defaultGrid } from '../engine/grid.js';
-import { gridStrip, openGridEditor } from './GridEditor.js';
+import { defaultGrid } from '../engine/grid.js?v=career2';
+import { gridStrip, openGridEditor } from './GridEditor.js?v=career2';
 import { teamsFor, teamById, tierOf, ENTRY_TIERS, driversOfTeam, logoOf } from '../data/teamsAndDrivers.js?v=grid1';
 import {
   PU_SUPPLIERS,
@@ -20,9 +20,9 @@ import {
   newSave,
   FACILITY_BASELINE_PRESETS,
   CASH_RESERVE_PRESETS
-} from '../engine/store.js?v=grid1';
+} from '../engine/store.js?v=career2';
 import { applyTheme } from '../engine/themeEngine.js?v=grid1';
-import { fmt$ } from './shared.js?v=grid1';
+import { fmt$ } from './shared.js?v=career2';
 
 let draft, order;
 const CUSTOMER_PUS = PU_SUPPLIERS.filter(p => p.id !== 'porsche');

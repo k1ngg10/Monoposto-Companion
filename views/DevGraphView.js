@@ -2,8 +2,8 @@
 // Displays the vertical white baseline marker at Car Power 4.00 (or Season-2 Minimum Baseline),
 // each team's Season-Start Baseline segment, and their In-Season R&D Gain segment.
 import { teamsFor, driversOfTeam } from '../data/teamsAndDrivers.js?v=grid1';
-import { getState, truePower, teamTruePower, teamSeasonStartPower, driverLiveStats } from '../engine/store.js?v=grid1';
-import { topbarHTML } from './shared.js?v=grid1';
+import { getState, truePower, teamTruePower, teamSeasonStartPower, driverLiveStats } from '../engine/store.js?v=career2';
+import { topbarHTML } from './shared.js?v=career2';
 
 export const BASELINE_PCT = 38;
 
@@ -36,7 +36,7 @@ export function vehiclePerformanceComparisonHTML(s = getState(), projectedDpGain
   return `
     <div class="f1-perf-panel">
       <div class="f1-perf-head">
-        <h2 class="f1-perf-title">VEHICLE PERFORMANCE COMPARISON — SEASON ${season} (${season === 1 ? '2026' : '2027'})</h2>
+        <h2 class="f1-perf-title">VEHICLE PERFORMANCE COMPARISON — SEASON ${season} (${2025 + season})</h2>
         <div class="f1-perf-legend">
           <span><i class="f1-leg-line"></i> Season Base Line (${minGridBase.toFixed(2)})</span>
           <span><i class="f1-leg-you"></i> Your Constructor (${truePower(s).toFixed(2)})</span>
@@ -84,7 +84,7 @@ export function render(root) {
       </div>
       ${vehiclePerformanceComparisonHTML(s)}
       <div class="foot">
-        Season 1 Baseline: Mercedes 7.00 · Ferrari / Red Bull / McLaren 6.00 · Aston Martin / Williams / Audi / Porsche / BYD 5.00 · Haas / Cadillac / BMW 4.00. Season 2 Baselines incorporate R16–R22 Technical Directive Part-Ban Protection.
+        Research from round 16 shapes next season. Compare past upgrades and results in <a href="#/history">History</a>.
       </div>
     </div>
   `;

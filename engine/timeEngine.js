@@ -13,9 +13,9 @@ import {
   syncLegacyFacilities,
   facilityEconomyStats
 } from '../data/facilitiesCatalog.js?v=20261218a';
-import { resolveResearch, resolveManufacture } from './rdEngine.js?v=grid1';
-import { ensureAiState, tickAiTeamsRd, isRegAdaptationUnlocked, REG_FOCUS_MODES } from './aiRdEngine.js?v=grid1';
-import { log, save } from './store.js?v=grid1';
+import { resolveResearch, resolveManufacture } from './rdEngine.js?v=career2';
+import { ensureAiState, tickAiTeamsRd, isRegAdaptationUnlocked, REG_FOCUS_MODES } from './aiRdEngine.js?v=career2';
+import { log, save } from './store.js?v=career2';
 
 // --- date helpers ------------------------------------------------------------
 export const DAY = 86400000;

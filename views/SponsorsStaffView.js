@@ -3,8 +3,8 @@
 import { sponsorsOfTeam, puById, puContractCost, sponsorBreakdown, computeSponsorEconomy } from '../data/sponsorsAndEngines.js?v=grid1';
 import { teamById } from '../data/teamsAndDrivers.js?v=grid1';
 import { STAFF } from '../data/facilitiesCatalog.js?v=20261218a';
-import { getState, save, log } from '../engine/store.js?v=grid1';
-import { topbarHTML, fmt$ } from './shared.js?v=grid1';
+import { getState, save, log } from '../engine/store.js?v=career2';
+import { topbarHTML, fmt$ } from './shared.js?v=career2';
 
 let msg = '', msgErr = false;
 
